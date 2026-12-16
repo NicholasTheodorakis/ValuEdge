@@ -2,6 +2,8 @@
 [server]
 address = "localhost"
 maxUploadSize = 20
+# Sem isto, a primeira abertura trava pedindo um e-mail no terminal.
+showEmailPrompt = false
 
 [browser]
 gatherUsageStats = false
