@@ -87,6 +87,10 @@ _WEG_DATA = (
         "WACC", "C15", "Custo da dívida antes do IR", 0.0885, "Todos", _DAMODARAN,
         reason="Estimativa: taxa livre de risco + 1,99% de spread soberano; falta o custo real na nota",
     ),
+    Datum(
+        "DCF", "C5", "Crescimento na perpetuidade", 0.055, "Perpetuidade", "Focus de 04/12/2026 (Sou Brasília)",
+        reason="Inflação de 4% + cerca de 1,5% real, perto do PIB projetado para 2028 (1,6%)",
+    ),
 )
 
 COMPANIES = {

@@ -2,6 +2,10 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 16/12/2026 — Crescimento na perpetuidade da WEG
+
+- **Decisão do Nicholas:** g de 5,5%, igual a inflação de 4% mais cerca de 1,5% de crescimento real. É a mesma inflação usada no WACC. Registrado em Fontes e LogPremissas.
+
 ## 16/12/2026 — Modelo v1.5: WACC da WEG
 
 - **Decisão do Nicholas:** partir do juro dos EUA, convertido para reais. WACC de 14,2% (Ke de 14,4%). A alternativa, com a NTN-F longa, daria cerca de 18,7%, porque embute inflação perto de 6,7%.

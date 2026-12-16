@@ -153,6 +153,8 @@ def test_weg_wacc_is_logged_and_matches_the_conversion(weg: Workbook) -> None:
     assert round(weg["WACC"]["C19"].value, 3) == 0.142  # a escolha do analista
     logged = {row[0]: row[3] for row in weg["LogPremissas"]["C7:F13"] for row in [[c.value for c in row]]}
     assert logged["Taxa livre de risco"] == "6,86%" and logged["Beta desalavancado"] == "1,04"
+    assert weg["DCF"]["C5"].value == 0.055
+    assert weg["LogPremissas"]["C14"].value == "Crescimento na perpetuidade"
     assert not any("Cotação" in item for item in open_items(weg)[0])
 
 
