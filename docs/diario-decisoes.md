@@ -2,8 +2,15 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
-## 16/12/2026 — Dividendos a pagar e dívida líquida
+## 16/12/2026 — Modelo v1.4: alíquota gradual
 
+- **Decisão do Nicholas para a WEG:** 17% no ano 1, subindo em linha reta até 34% no ano 5 e na perpetuidade (17%; 21,25%; 25,5%; 29,75%; 34%). A alíquota efetiva foi de 16,8% no LTM e de 11% a 20% nos últimos cinco anos.
+- **Campo novo em `Empresa!C24`** ("Alíquota efetiva no ano 1 da projeção"). Vazio, vale a alíquota de longo prazo em todos os anos, como antes: a empresa fictícia continua em R$ 18,21.
+- **O WACC continua com 34%** no benefício fiscal da dívida.
+- A aba Premissas passou a mostrar a alíquota efetiva histórica ao lado da projetada.
+- **Conferência:** 1.821 de 1.821 fórmulas iguais no Excel e no LibreOffice.
+
+## 16/12/2026 — Dividendos a pagar e dívida líquida
 - **Regra do Nicholas:** dividendos e JCP a pagar só entram na dívida líquida se um contrato ou covenant disser que entram. Sem isso, ficam fora.
 - **WEG:** R$ 4,6 bi em 30/09/2026 (R$ 1,09 por ação) ficam fora. A busca pública de 16/12/2026 não encontrou cláusula que os inclua; falta conferir a nota de empréstimos, e o painel lista essa pendência.
 - **Se aparecer uma cláusula:** o valor entra em `DivLiquida!H12` (outros itens com característica de dívida), com a fonte.

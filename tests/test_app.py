@@ -55,6 +55,18 @@ def test_example_company_and_new_assumption() -> None:
     assert saved["LogPremissas"]["G7"].value == "PENDENTE"
 
 
+def test_first_year_tax_can_be_changed_and_is_logged() -> None:
+    app = _run()
+    tax = next(item for item in app.number_input if item.label == "Alíquota no ano 1 (%)")
+    tax.set_value(17.0)
+    next(item for item in app.button if item.label == "Calcular").click().run()
+    assert not app.exception
+    saved = openpyxl.load_workbook(BytesIO(app.session_state["data"]))
+    assert saved["Empresa"]["C24"].value == 0.17
+    assert saved["Empresa"]["C14"].value == 1  # o critério de IFRS 16 não muda junto
+    assert saved["LogPremissas"]["C7"].value == "Alíquota no ano 1"
+
+
 def test_scenario_switch_recalculates() -> None:
     app = _run()
     app.segmented_control(key="scenario").set_value("Otimista").run()

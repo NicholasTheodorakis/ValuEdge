@@ -71,7 +71,7 @@ valuedge/
    - Texto, PDFs, notas explicativas, classificação de contas e comentários do pitchbook: IA.
    - A IA sempre responde num formato fixo, validado com `pydantic`, que traz valor, fonte (página ou conta) e nível de confiança.
 6. **Padrão brasileiro.**
-   - CPC/IFRS, demonstrações consolidadas, valores em R$ mil, IR + CSLL de 34%, JCP.
+   - CPC/IFRS, demonstrações consolidadas, valores em R$ mil, IR + CSLL de 34% no longo prazo (a alíquota do ano 1 pode ser a efetiva, decidida pelo analista), JCP.
    - IFRS 16 com e sem arrendamentos.
    - Dividendos e JCP a pagar ficam fora da dívida líquida. Só entram se um contrato ou covenant disser que entram, com a cláusula registrada na aba Fontes.
    - Sempre a versão mais recente: reapresentações substituem a original.

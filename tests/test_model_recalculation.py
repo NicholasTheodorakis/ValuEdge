@@ -100,6 +100,17 @@ def test_year_end_reference_date_uses_the_full_year(tmp_path: Path) -> None:
     assert results["DCF"]["C35"].value == pytest.approx(_independent_dcf(stub=1)[1], rel=1e-9)
 
 
+def test_tax_rate_rises_in_a_straight_line(tmp_path: Path) -> None:
+    inputs = build_inputs()
+    inputs["Empresa"]["C24"] = 0.17
+    results = _recalculated(inputs, tmp_path)
+    rates = [results["Premissas"][f"{column}71"].value for column in "EFGHI"]
+    assert rates == pytest.approx([0.17, 0.2125, 0.255, 0.2975, 0.34])
+    assert results["Projecao"]["D14"].value == pytest.approx(-36_960 * 0.17)
+    assert results["Projecao"]["I14"].value == pytest.approx(-results["Projecao"]["I13"].value * 0.34)
+    assert results["WACC"]["C9"].value == 0.34  # o WACC usa a alíquota de longo prazo
+
+
 def test_pre_ifrs16_ignores_new_leases(tmp_path: Path) -> None:
     inputs = build_inputs()
     inputs["Empresa"]["C14"] = 0

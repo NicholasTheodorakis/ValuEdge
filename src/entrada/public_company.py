@@ -19,6 +19,7 @@ from src.padronizacao.cvm_accounts import (
     classify,
     equity_movements,
 )
+from src.valuation.assumptions import LOG_ROWS
 
 LAST_YEAR = 2025  # último exercício com DFP publicada; muda quando sair a DFP seguinte
 PENDING = "PENDENTE"
@@ -32,10 +33,19 @@ class Company:
     ticker: str
     cnpj: str
     sector: str
+    first_year_tax: float | None = None  # decisão do analista; None = alíquota de longo prazo
+    tax_reason: str = ""
 
 
 COMPANIES = {
-    "WEG (WEGE3)": Company("WEG S.A.", "WEGE3", "84.429.695/0001-11", "Máquinas e equipamentos"),
+    "WEG (WEGE3)": Company(
+        "WEG S.A.",
+        "WEGE3",
+        "84.429.695/0001-11",
+        "Máquinas e equipamentos",
+        first_year_tax=0.17,
+        tax_reason="Alíquota efetiva de 17% no LTM; sobe até 34% porque o benefício pode não durar",
+    ),
 }
 
 # O que a CVM não publica em dados estruturados: (aba, código, o que falta, onde procurar).
@@ -130,6 +140,7 @@ def fill(company: Company, last_year: int, reference: date, today: date) -> Fill
     data = pd.concat([read_statements(path, company.cnpj) for path in annual + quarterly])
 
     result = Filled({"Empresa": _company_cells(company, last_year, reference)})
+    result.inputs["LogPremissas"] = _tax_decision(company, today)
     sources: list[tuple] = []
     rows = _model_rows()
 
@@ -230,6 +241,23 @@ def accumulated(company: Company, end: date) -> dict[str, float]:
     }
 
 
+def _tax_decision(company: Company, today: date) -> dict:
+    """Registro em LogPremissas da alíquota inicial já decidida para a empresa."""
+    if company.first_year_tax is None:
+        return {}
+    row = (
+        f"{today:%d/%m/%Y}",
+        "Alíquota no ano 1",
+        "Todos",
+        "—",
+        f"{company.first_year_tax:.0%}",
+        company.tax_reason,
+        "DRE, linha da alíquota efetiva (LTM)",
+        "Analista",
+    )
+    return {f"{column}{LOG_ROWS[0]}": value for column, value in zip("BCDEFGHI", row)}
+
+
 def _company_cells(company: Company, last_year: int, reference: date) -> dict:
     quarter = (reference.month - 1) // 3 + 1
     return {
@@ -241,6 +269,7 @@ def _company_cells(company: Company, last_year: int, reference: date) -> dict:
         "C9": f"CVM — DFP {last_year} e ITR {quarter}T{reference:%y} (consolidado)",
         "C10": last_year,
         "C11": reference,
+        "C24": company.first_year_tax,
     }
 
 

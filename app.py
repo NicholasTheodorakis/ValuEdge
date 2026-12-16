@@ -21,6 +21,7 @@ from src.interface.formatting import markdown, number, per_share, percent, thous
 from src.valuation.assumptions import (
     DRIVERS,
     SCENARIOS,
+    TAX_ITEMS,
     TERMINAL_ITEMS,
     WACC_ITEMS,
     YEAR_COLUMNS,
@@ -235,6 +236,9 @@ def assumptions_tab(book: Workbook, inputs_book: Workbook, results: Results) -> 
         with wacc_column:
             st.subheader("WACC", anchor=False)
             single_inputs(inputs_book, WACC_ITEMS, wanted)
+            st.subheader("Imposto", anchor=False)
+            st.caption("Sobe em linha reta do ano 1 até a de longo prazo no ano 5.")
+            single_inputs(inputs_book, TAX_ITEMS, wanted)
         with terminal_column:
             st.subheader("Valor terminal", anchor=False)
             single_inputs(inputs_book, TERMINAL_ITEMS, wanted)
@@ -251,7 +255,7 @@ def assumptions_tab(book: Workbook, inputs_book: Workbook, results: Results) -> 
                 help="Ao trocar, revise a margem EBITDA e a D&A: elas precisam estar no mesmo critério. "
                 "Os novos arrendamentos só contam no pós-IFRS 16.",
             )
-            wanted["Empresa"] = {"C14": 1 if chosen == criteria[0] else 0}
+            wanted["Empresa"]["C14"] = 1 if chosen == criteria[0] else 0
 
         st.subheader("Por que você mudou?", anchor=False)
         reason = st.text_input("Justificativa", placeholder="Ex.: crescimento em linha com o setor")

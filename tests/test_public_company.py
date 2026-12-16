@@ -112,6 +112,9 @@ def weg() -> Workbook:
         # dívida 1.917.755 + 1.836.690; caixa 5.484.016 + 855.431 + 11.755
         ("DivLiquida", "H22", 3_754_445 - 6_351_202),
         ("Empresa", "C16", 4_195_829.691),
+        ("Premissas", "E71", 0.17),
+        ("Premissas", "I71", 0.34),
+        ("DRE", "H52", (1_371_719 + 986_375 - 1_008_641) / 8_039_731),  # 16,8%
     ],
 )
 def test_weg_matches_published_statements(
