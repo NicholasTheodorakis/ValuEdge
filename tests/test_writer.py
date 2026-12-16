@@ -1,0 +1,41 @@
+"""O preenchimento do modelo nunca sobrescreve fórmulas nem o próprio modelo."""
+
+from pathlib import Path
+
+import openpyxl
+import pytest
+
+from src.config import MODEL_PATH
+from src.excel.writer import write_inputs
+from tests.fictitious_company import build_inputs
+
+
+def test_refuses_to_overwrite_formula(tmp_path: Path) -> None:
+    destination = tmp_path / "saida.xlsx"
+    with pytest.raises(ValueError, match="DRE!C10 tem fórmula"):
+        write_inputs(MODEL_PATH, destination, {"DRE": {"C8": 1, "C10": 1}})
+    assert not destination.exists()
+
+
+def test_refuses_to_write_formula_as_input(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="não pode ser uma fórmula"):
+        write_inputs(MODEL_PATH, tmp_path / "saida.xlsx", {"DRE": {"C8": "=1+1"}})
+
+
+def test_refuses_to_write_on_the_model_itself() -> None:
+    with pytest.raises(ValueError, match="próprio modelo"):
+        write_inputs(MODEL_PATH, MODEL_PATH, {})
+
+
+def test_all_formulas_survive(tmp_path: Path) -> None:
+    filled = write_inputs(MODEL_PATH, tmp_path / "saida.xlsx", build_inputs())
+    before, after = openpyxl.load_workbook(MODEL_PATH), openpyxl.load_workbook(filled)
+    formulas = {
+        (sheet.title, cell.coordinate): cell.value
+        for sheet in before
+        for row in sheet.iter_rows()
+        for cell in row
+        if cell.data_type == "f"
+    }
+    assert len(formulas) > 1_500
+    assert all(after[sheet][cell].value == text for (sheet, cell), text in formulas.items())

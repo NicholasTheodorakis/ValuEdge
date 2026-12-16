@@ -1,0 +1,56 @@
+"""Gera a cópia de leitura do modelo, recalculada pelo LibreOffice sem abrir janela."""
+
+import subprocess
+import tempfile
+from pathlib import Path
+
+from src.config import libreoffice_path
+
+# Sem isto, o LibreOffice pode reaproveitar valores antigos gravados no arquivo.
+# 0 = recalcular sempre ao abrir.
+_PROFILE_SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
+<oor:items xmlns:oor="http://openoffice.org/2001/registry"
+ xmlns:xs="http://www.w3.org/2001/XMLSchema"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+<item oor:path="/org.openoffice.Office.Calc/Formula/Load">
+<prop oor:name="OOXMLRecalcMode" oor:op="fuse"><value>0</value></prop>
+</item>
+</oor:items>
+"""
+
+
+def recalculate(source: Path, output_dir: Path, timeout: int = 180) -> Path:
+    """Recalcula `source` e devolve `<nome>_leitura.xlsx` em `output_dir`.
+
+    Essa cópia serve só para o programa ler resultados; nunca vai para o usuário.
+    """
+    output_dir.mkdir(parents=True, exist_ok=True)
+    target = output_dir / f"{source.stem}_leitura.xlsx"
+    # O perfil temporário evita conflito com um LibreOffice já aberto pelo usuário.
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
+        profile, converted_dir = Path(temp) / "perfil", Path(temp) / "saida"
+        (profile / "user").mkdir(parents=True)
+        (profile / "user" / "registrymodifications.xcu").write_text(
+            _PROFILE_SETTINGS, encoding="utf-8"
+        )
+        result = subprocess.run(
+            [
+                str(libreoffice_path()),
+                f"-env:UserInstallation={profile.as_uri()}",
+                "--headless",
+                "--convert-to",
+                "xlsx:Calc MS Excel 2007 XML",
+                "--outdir",
+                str(converted_dir),
+                str(source.resolve()),
+            ],
+            capture_output=True,
+            text=True,
+            errors="replace",
+            timeout=timeout,
+        )
+        converted = converted_dir / f"{source.stem}.xlsx"
+        if result.returncode != 0 or not converted.is_file():
+            raise RuntimeError(f"O LibreOffice não recalculou {source.name}: {result.stderr.strip()}")
+        target.write_bytes(converted.read_bytes())
+    return target

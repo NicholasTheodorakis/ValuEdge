@@ -25,8 +25,8 @@ Objetivo: um projeto demonstrável em entrevistas de estágio em IB. **MVP pront
 ## Ferramentas (decididas em 4/12/2026)
 
 - **Python 3.13**, gerenciado com **uv**: `uv add <biblioteca>` para instalar e `uv run <comando>` para rodar. Não usar `pip` direto.
-- Bibliotecas agora: `pandas`, `openpyxl`, `requests`, `streamlit`, `pytest`.
-- Bibliotecas depois: `python-dotenv`, `anthropic`, `pydantic`, `pdfplumber`, `python-pptx`.
+- Bibliotecas agora: `pandas`, `openpyxl`, `requests`, `streamlit`, `python-dotenv`, `pytest`.
+- Bibliotecas depois: `anthropic`, `pydantic`, `pdfplumber`, `python-pptx`.
 - Recalcular o Excel: **LibreOffice em modo headless** (sem abrir janela). O caminho do executável fica em `LIBREOFFICE_PATH`, no `.env`.
 - Versões: **Git + GitHub**, com repositório público.
 

@@ -1,0 +1,34 @@
+# Valuedge
+
+Copiloto do analista de Investment Banking para empresas brasileiras não financeiras.
+
+O programa faz o trabalho mecânico: ler as demonstrações financeiras, preencher um modelo padrão de Excel, conferir os números e montar o material. O analista faz o julgamento: premissas, revisão e conclusões.
+
+> **Aviso:** este projeto é educacional e não é recomendação de investimento. Usa apenas dados públicos ou fictícios.
+
+## Situação atual
+
+Em desenvolvimento. MVP previsto para março de 2027.
+
+| Etapa | Situação |
+|---|---|
+| Modelo padrão de Excel (DRE, BP, DFC, WACC, DCF, comparáveis, transações, football field, checagens) | Pronto, v1.0 |
+| Preencher o modelo sem sobrescrever fórmulas | Pronto |
+| Recalcular o modelo e ler os resultados | Pronto |
+| Ler dados abertos da CVM | A fazer |
+| Padronizar contas | A fazer |
+| Interface | A fazer |
+| Estrutura do pitchbook | A fazer |
+
+## Como os números são conferidos
+
+- Os cálculos ficam no Excel, em fórmulas abertas, e não escondidos no código.
+- Uma empresa fictícia passa pelo modelo inteiro, e os resultados são comparados com contas feitas fora da planilha.
+- Um balanço que não fecha precisa aparecer como ERRO na aba Checagens.
+
+## Como rodar
+
+Requisitos: [uv](https://docs.astral.sh/uv/) e [LibreOffice](https://www.libreoffice.org/).
+
+1. Copie `.env.example` para `.env` e preencha `LIBREOFFICE_PATH`.
+2. Rode os testes com `uv run pytest`.
