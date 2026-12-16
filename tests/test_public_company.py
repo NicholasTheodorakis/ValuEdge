@@ -129,11 +129,18 @@ def test_weg_matches_published_statements(
 
 
 @needs_cvm
-def test_weg_integrity_and_blocking(weg: Workbook) -> None:
+def test_weg_integrity_and_valuation(weg: Workbook) -> None:
     results = read_results(weg)
     status = {check.number: check.status for check in results.checks}
     assert [status[number] for number in (1, 2, 3)] == ["OK"] * 3
-    assert results.valuation is None  # sem premissas do analista não há valuation
+    # 12,85: mesmo valor do DCF refeito à parte, fora da planilha, com as premissas do cenário base
+    assert weg["DCF"]["C35"].value == pytest.approx(12.85, abs=0.005)
+    assert results.valuation is not None
+    # Sem múltiplo de saída, comparáveis e 52 semanas, só o DCF por Gordon tem faixa
+    assert [bar.method for bar in results.valuation.football_field] == ["DCF — WACC × g (Gordon)"]
+    assert weg["DCF"]["C20"].value in (None, "")
+    assert weg["LogPremissas"]["C24"].value == "Novos arrendamentos sobre a receita"
+    assert "Estimativa" in weg["LogPremissas"]["G24"].value
     pending, _ = open_items(weg)
     assert any("arrendamentos" in item for item in pending)
 
@@ -180,7 +187,7 @@ def test_panel_shows_the_public_company() -> None:
     app.radio[0].set_value("Companhia aberta (CVM)").run()
     assert not app.exception
     assert app.header[0].value == "WEG S.A."
-    assert not app.metric  # sem premissas, nenhum valuation
+    assert app.metric  # cenário base preenchido
     assert any("Pagamento de arrendamentos" in item.value for item in app.markdown)
 
 

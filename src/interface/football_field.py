@@ -70,9 +70,10 @@ def chart(valuation: Valuation) -> alt.LayerChart:
     references = _reference(valuation.per_share, "DCF", scale, label_y=-10)
     if valuation.price:
         references += _reference(valuation.price, "Cotação", scale, label_y=-28)
+    # A altura inclui os títulos e o eixo (110), para o gráfico não se espremer com poucos métodos.
     return (
         alt.layer(*references, bars, *labels)
-        .properties(height=48 * len(data), padding={"top": 40, "bottom": 5, "left": 0, "right": 8})
+        .properties(height=36 * len(data) + 110, padding={"top": 40, "bottom": 5, "left": 0, "right": 8})
         .configure_view(stroke=None)
         .configure_axis(labelFontSize=13)
         .configure_text(fontSize=12)

@@ -28,6 +28,9 @@
 
 ## Decisões de finanças para o Nicholas
 - [x] **IFRS 16 no DCF.** Resolvido na v1.2 com a premissa de novos arrendamentos. (16/12/2026)
+- [ ] **Horizonte de projeção.** Avaliar um modelo de 10 anos para empresas em crescimento, como a WEG.
+- [ ] **Comparáveis da WEG.** Escolher os pares e preencher a aba Comps, para ter uma segunda referência de valor.
+- [ ] **Cenários otimista e pessimista da WEG.** Só o base está preenchido.
 - [x] **WACC da WEG.** 14,2%, partindo do juro dos EUA. (16/12/2026)
 - [ ] **Melhorar as estimativas do WACC da WEG.** Custo da dívida em reais (nota de empréstimos) e beta de mercados emergentes (planilha do Damodaran).
 - [ ] **Atualizar a cotação e os dados de mercado da WEG** antes de apresentar: hoje são fixos, com data de dezembro de 2026.

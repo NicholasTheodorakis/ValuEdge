@@ -19,7 +19,7 @@ from src.padronizacao.cvm_accounts import (
     classify,
     equity_movements,
 )
-from src.valuation.assumptions import LOG_ROWS, format_value
+from src.valuation.assumptions import DRIVERS, LOG_ROWS, YEAR_COLUMNS, format_value
 
 LAST_YEAR = 2025  # último exercício com DFP publicada; muda quando sair a DFP seguinte
 PENDING = "PENDENTE"
@@ -42,12 +42,23 @@ class Datum:
 
 
 @dataclass(frozen=True)
+class YearlyAssumption:
+    """Premissa do cenário base para os 5 anos; `row` é a linha dela na aba Premissas."""
+
+    row: int
+    values: tuple[float, ...]
+    reason: str
+    source: str
+
+
+@dataclass(frozen=True)
 class Company:
     name: str
     ticker: str
     cnpj: str
     sector: str
     data: tuple[Datum, ...] = ()
+    yearly: tuple[YearlyAssumption, ...] = ()
     consulted: date | None = None  # data da consulta e da decisão
 
 
@@ -93,6 +104,33 @@ _WEG_DATA = (
     ),
 )
 
+_AVERAGE = "Média de 2023 a 2025, arredondada; os prazos de setembro são mais altos pela sazonalidade"
+_WEG_YEARLY = (
+    YearlyAssumption(
+        8, (0.01, 0.08, 0.08, 0.075, 0.07),
+        "2026: queda de 0,3% até setembro e alta de 5,7% no 3T; depois converge para o g de 5,5%",
+        "DRE, crescimento histórico e ITR do 3T26",
+    ),
+    YearlyAssumption(14, (0.22,) * 5, "Estável no nível de 2023 a 2025 e do LTM (22%)", "DRE, margem EBITDA"),
+    YearlyAssumption(
+        20, (0.026, 0.027, 0.028, 0.029, 0.03),
+        "Parte dos 2,6% do LTM e sobe com os investimentos recentes", "DFC e DRE",
+    ),
+    YearlyAssumption(
+        26, (0.075, 0.065, 0.055, 0.05, 0.045),
+        "Parte dos 7,6% do LTM; supõe que o ciclo de expansão termina até 2030", "DFC e DRE",
+    ),
+    YearlyAssumption(32, (0.665,) * 5, "Média de 2023 a 2025", "CapGiro"),
+    YearlyAssumption(38, (69,) * 5, _AVERAGE, "CapGiro"),
+    YearlyAssumption(44, (130,) * 5, _AVERAGE, "CapGiro"),
+    YearlyAssumption(50, (42,) * 5, _AVERAGE, "CapGiro"),
+    YearlyAssumption(56, (-0.165,) * 5, "Média de 2023 a 2025", "CapGiro"),
+    YearlyAssumption(
+        62, (0.006,) * 5, "Estimativa: falta o dado real, na nota de arrendamentos",
+        "Estimativa aprovada pelo analista",
+    ),
+)
+
 COMPANIES = {
     "WEG (WEGE3)": Company(
         "WEG S.A.",
@@ -100,6 +138,7 @@ COMPANIES = {
         "84.429.695/0001-11",
         "Máquinas e equipamentos",
         data=_WEG_DATA,
+        yearly=_WEG_YEARLY,
         consulted=date(2026, 12, 16),
     ),
 }
@@ -260,7 +299,15 @@ def fill(company: Company, last_year: int, reference: date, today: date) -> Fill
     sources.append(
         ("Empresa", "Ações (mil)", f"{reference:%d/%m/%Y}", net, document, "Emitidas − tesouraria", today, "")
     )
-    result.inputs["LogPremissas"] = _log_cells(company)
+    result.inputs["LogPremissas"] = _log_cells(company, last_year)
+    for item in company.yearly:
+        cells = {f"{column}{item.row}": value for column, value in zip(YEAR_COLUMNS, item.values)}
+        result.inputs.setdefault("Premissas", {}).update(cells)
+        name, shown = _yearly_text(item)
+        period = f"{last_year + 1} a {last_year + 5}"
+        sources.append(
+            ("Premissas", name, period, shown, item.source, f"Linha {item.row}", company.consulted, item.reason)
+        )
     for item in company.data:
         result.inputs.setdefault(item.sheet, {})[item.cell] = item.value
         sources.append(
@@ -303,14 +350,26 @@ def accumulated(company: Company, end: date) -> dict[str, float]:
     }
 
 
-def _log_cells(company: Company) -> dict:
+def _yearly_text(item: YearlyAssumption) -> tuple[str, str]:
+    """Nome e valores por extenso, com um valor só quando os anos são iguais."""
+    driver = next(driver for driver in DRIVERS if driver.row == item.row)
+    values = [format_value(value, driver.percent) for value in item.values]
+    return driver.name, values[0] if len(set(values)) == 1 else " / ".join(values)
+
+
+def _log_cells(company: Company, last_year: int) -> dict:
     """Registro em LogPremissas das premissas já decididas para a empresa."""
+    entries = [
+        (item.name, "Todos", "—", format_value(item.value, item.percent), item.reason, item.source)
+        for item in company.data
+        if item.reason
+    ]
+    for item in company.yearly:
+        name, shown = _yearly_text(item)
+        entries.append((name, "Base", f"{last_year + 1} a {last_year + 5}", shown, item.reason, item.source))
     cells = {}
-    for row, item in zip(LOG_ROWS, (item for item in company.data if item.reason)):
-        shown = format_value(item.value, item.percent)
-        content = (
-            f"{company.consulted:%d/%m/%Y}", item.name, "Todos", "—", shown, item.reason, item.source, "Analista",
-        )
+    for row, entry in zip(LOG_ROWS, entries):
+        content = (f"{company.consulted:%d/%m/%Y}", *entry, "Analista")
         cells |= {f"{column}{row}": value for column, value in zip("BCDEFGHI", content)}
     return cells
 

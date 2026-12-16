@@ -2,6 +2,13 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 16/12/2026 — Cenário base da WEG e modelo v1.6
+
+- **Cenário base aprovado pelo Nicholas:** receita +1% / 8% / 8% / 7,5% / 7%; margem EBITDA de 22%; D&A de 2,6% a 3%; capex de 7,5% a 4,5%; capital de giro na média de 2023 a 2025; novos arrendamentos de 0,6% (estimativa). Otimista e pessimista continuam vazios.
+- **Resultado:** R$ 12,85 por ação, contra cotação de R$ 46,54. O DCF refeito fora da planilha dá o mesmo valor.
+- **Não é uma conclusão sobre a ação.** A proposta implica 6,0x EBITDA, contra 21,7x no mercado. Cinco anos de projeção podem ser pouco para a WEG; falta avaliar 10 anos e montar os comparáveis.
+- **Defeito corrigido na v1.6:** com o múltiplo de saída vazio, a planilha o tratava como zero e mostrava uma faixa falsa no football field (R$ 2,03 a R$ 5,45 na WEG). Agora a faixa fica vazia. Os outros cálculos não mudaram: a empresa fictícia continua em R$ 18,21.
+
 ## 16/12/2026 — Crescimento na perpetuidade da WEG
 
 - **Decisão do Nicholas:** g de 5,5%, igual a inflação de 4% mais cerca de 1,5% de crescimento real. É a mesma inflação usada no WACC. Registrado em Fontes e LogPremissas.
