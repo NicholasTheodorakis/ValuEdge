@@ -1,0 +1,17 @@
+# Chaves e caminhos deste computador
+.env
+
+# Downloads da CVM e cache
+dados/
+
+# Excel e PowerPoint gerados
+saidas/
+
+# Research e materiais de IB (conteúdo licenciado)
+referencias/
+
+# Configuração local do Claude Code
+.claude/settings.local.json
+
+# Arquivos temporários do Excel aberto
+~$*
