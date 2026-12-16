@@ -29,5 +29,6 @@
 ## Decisões de finanças para o Nicholas
 - [x] **IFRS 16 no DCF.** Resolvido na v1.2 com a premissa de novos arrendamentos. (16/12/2026)
 - [ ] **Alíquota da WEG.** A alíquota efetiva histórica é de 11% a 20%, contra os 34% do modelo.
-- [ ] **Dividendos declarados e não pagos da WEG.** R$ 4,6 bi em 30/09/2026 (R$ 1,09 por ação) ainda não entram na ponte do EV ao Equity.
+- [x] **Dividendos declarados e não pagos.** Ficam fora da dívida líquida, salvo contrato ou covenant que os inclua. (16/12/2026)
+- [ ] **Covenants da WEG.** Conferir na nota de empréstimos se há cláusula que inclua os dividendos a pagar (R$ 4,6 bi em 30/09/2026).
 - [ ] **Sazonalidade do ano 1.** O período parcial é proporcional aos dias. Em empresas sazonais, como varejo no 4º trimestre, avaliar usar o peso do trimestre.

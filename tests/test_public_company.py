@@ -162,3 +162,12 @@ def test_panel_shows_the_public_company() -> None:
     assert app.header[0].value == "WEG S.A."
     assert not app.metric  # sem premissas, nenhum valuation
     assert any("Pagamento de arrendamentos" in item.value for item in app.markdown)
+
+
+@needs_cvm
+def test_dividends_payable_stay_out_of_net_debt(weg: Workbook) -> None:
+    # Regra do projeto: só entram se um contrato ou covenant disser que entram.
+    assert weg["BP"]["H38"].value == 2_833_763  # dividendos a pagar no curto prazo
+    debt_and_leases = 3_754_445 + 792_092
+    assert weg["DivLiquida"]["H24"].value == pytest.approx(debt_and_leases - 6_351_202)
+    assert any("covenant" in item for item in open_items(weg)[0])

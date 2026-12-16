@@ -46,6 +46,12 @@ MISSING = (
     ("BP", "RSAC", "Risco sacado, se houver", "Nota de fornecedores"),
     ("DFC", "ARRP", "Pagamento de arrendamentos", "Nota de arrendamentos"),
     ("DivLiquida", "Cronograma", "Vencimentos da dívida por ano", "Nota de empréstimos"),
+    (
+        "DivLiquida",
+        "Covenants",
+        "Contrato ou covenant que inclua os dividendos a pagar na dívida líquida (sem ele, ficam fora)",
+        "Nota de empréstimos e escrituras de debêntures",
+    ),
     ("Empresa", "Preço", "Cotação da ação e data", "B3"),
 )
 

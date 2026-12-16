@@ -73,6 +73,7 @@ valuedge/
 6. **Padrão brasileiro.**
    - CPC/IFRS, demonstrações consolidadas, valores em R$ mil, IR + CSLL de 34%, JCP.
    - IFRS 16 com e sem arrendamentos.
+   - Dividendos e JCP a pagar ficam fora da dívida líquida. Só entram se um contrato ou covenant disser que entram, com a cláusula registrada na aba Fontes.
    - Sempre a versão mais recente: reapresentações substituem a original.
    - Só empresas não financeiras.
 7. **Dados públicos ou fictícios.** Nunca dados confidenciais. Nunca commitar chaves: o `.env` fica no `.gitignore`.
