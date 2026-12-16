@@ -19,4 +19,5 @@
 - [ ] Gerar a estrutura do pitchbook.
 
 ## Decisões de finanças para o Nicholas
-- [ ] **IFRS 16 no DCF.** No critério pós-IFRS 16, o fluxo projetado não desconta o aluguel nem a renovação dos contratos, mas a dívida inclui só os arrendamentos atuais. Isso tende a inflar o valor de empresas com muitos aluguéis, como varejo. Decidir se o modelo inclui a renovação no capex ou se usa o critério pré-IFRS 16 nesses casos.
+- [x] **IFRS 16 no DCF.** Resolvido na v1.2 com a premissa de novos arrendamentos. (16/12/2026)
+- [ ] **Sazonalidade do ano 1.** O período parcial é proporcional aos dias. Em empresas sazonais, como varejo no 4º trimestre, avaliar usar o peso do trimestre.

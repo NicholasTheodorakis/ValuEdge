@@ -15,24 +15,26 @@ SHEETS = {
     "Projeção": "Projecao",
 }
 COLUMNS = "CDEFGH"
+EXTRA_COLUMNS = {"Projecao": "I"}  # ano terminal
 
 
 def statement(values: Workbook, formulas: Workbook, sheet_name: str, hide_empty: bool) -> pd.DataFrame:
     """Monta a tabela de uma aba; `formulas` fornece o formato de cada célula."""
     sheet, formats = values[sheet_name], formulas[sheet_name]
-    headers = [str(sheet[f"{column}5"].value or column) for column in COLUMNS]
+    columns = COLUMNS + EXTRA_COLUMNS.get(sheet_name, "")
+    headers = [str(sheet[f"{column}5"].value or column) for column in columns]
     rows = []
     for row in range(7, sheet.max_row + 1):
         label = sheet[f"B{row}"].value
         if not label or (sheet_name == "DivLiquida" and row >= 33):
             continue
-        cells = [sheet[f"{column}{row}"].value for column in COLUMNS]
+        cells = [sheet[f"{column}{row}"].value for column in columns]
         is_title = formats[f"H{row}"].value is None and all(cell in (None, "") for cell in cells)
         if hide_empty and not is_title and all(cell in (None, "", 0) for cell in cells):
             continue
         shown = [
             like_excel(cell, formats[f"{column}{row}"].number_format)
-            for column, cell in zip(COLUMNS, cells)
+            for column, cell in zip(columns, cells)
         ]
         rows.append([label.rstrip(), *shown])
     return pd.DataFrame(rows, columns=["R$ mil", *headers])

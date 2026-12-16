@@ -4,10 +4,15 @@ from dataclasses import dataclass
 
 from openpyxl.workbook import Workbook
 
-CHECK_ROWS = range(8, 22)
-ASSUMPTIONS_CHECK = 7
+CHECK_ROWS = range(8, 25)
+# Sem estes dados o valuation não é calculado, mesmo que a planilha mostre um número.
+REQUIRED_CHECKS = {
+    7: "Faltam premissas no cenário ativo. Preencha na aba Premissas.",
+    13: "Falta preencher o WACC, o valor terminal ou o número de ações (abas WACC, DCF e Empresa).",
+    14: "Falta a data-base na aba Empresa (célula C11).",
+}
 # Confirmações manuais do analista: número da checagem -> célula onde se digita 0.
-MANUAL_CHECKS = {13: "D20", 14: "D21"}
+MANUAL_CHECKS = {16: "D23", 17: "D24"}
 
 
 @dataclass(frozen=True)
@@ -33,12 +38,15 @@ def read_checks(workbook: Workbook) -> list[Check]:
 
 
 def blocking_reasons(checks: list[Check]) -> list[str]:
-    """Motivos que impedem o valuation: qualquer status desconhecido ou ERRO, ou premissa faltando."""
+    """Motivos que impedem o valuation: ERRO, status desconhecido ou dado essencial faltando."""
     reasons = [
         f"{check.name}. {check.action}".strip()
         for check in checks
         if check.status not in ("OK", "ALERTA", "PENDENTE")
     ]
-    if any(c.number == ASSUMPTIONS_CHECK and c.status != "OK" for c in checks):
-        reasons.append("Faltam premissas no cenário ativo. Preencha na aba Premissas.")
+    reasons += [
+        REQUIRED_CHECKS[check.number]
+        for check in checks
+        if check.number in REQUIRED_CHECKS and check.status == "PENDENTE"
+    ]
     return reasons

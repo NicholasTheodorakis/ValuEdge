@@ -71,8 +71,8 @@ def read_results(workbook: Workbook) -> Results:
     """Lê as checagens e, se nada bloquear, o valuation."""
     checks = read_checks(workbook)
     blocked_by = blocking_reasons(checks)
-    if not _number(workbook["Empresa"]["C16"].value):
-        blocked_by.append("Falta o número de ações na aba Empresa (célula C16).")
+    if _number(workbook["Empresa"]["C16"].value) == 0:
+        blocked_by.append("O número de ações na aba Empresa (célula C16) não pode ser zero.")
     valuation = None if blocked_by else _read_valuation(workbook)
     return Results(checks, blocked_by, valuation)
 
@@ -90,19 +90,19 @@ def _read_valuation(workbook: Workbook) -> Valuation:
         and (high := _number(field[f"D{row}"].value)) is not None
         and high > low
     ]
-    price = _number(dcf["C35"].value) or None
+    price = _number(dcf["C36"].value) or None
     return Valuation(
-        per_share=amount("C34"),
+        per_share=amount("C35"),
         price=price,
-        upside=_number(dcf["C36"].value) if price else None,
-        enterprise_value=amount("C22"),
-        net_debt=amount("C24"),
-        minorities=amount("C25"),
-        associates=amount("C26"),
-        other_adjustments=amount("C27"),
-        equity_value=amount("C31"),
+        upside=_number(dcf["C37"].value) if price else None,
+        enterprise_value=amount("C23"),
+        net_debt=amount("C25"),
+        minorities=amount("C26"),
+        associates=amount("C27"),
+        other_adjustments=amount("C28"),
+        equity_value=amount("C32"),
         wacc=amount("C9"),
-        terminal_share=_number(dcf["C20"].value),
-        implied_multiple=_number(dcf["C41"].value),
+        terminal_share=_number(dcf["C21"].value),
+        implied_multiple=_number(dcf["C42"].value),
         football_field=tuple(bars),
     )

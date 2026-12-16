@@ -1,5 +1,6 @@
 """O LibreOffice recalcula o modelo e os resultados batem com a conta feita à mão."""
 
+from datetime import date
 from pathlib import Path
 
 import openpyxl
@@ -10,6 +11,7 @@ from src.config import MODEL_PATH
 from src.excel.recalculate import recalculate
 from src.excel.writer import write_inputs
 from src.entrada.example_company import build_inputs
+from src.valuation.results import read_results
 
 
 def _recalculated(inputs: dict, folder: Path) -> Workbook:
@@ -37,7 +39,8 @@ def results(tmp_path_factory: pytest.TempPathFactory) -> Workbook:
         ("WACC", "C14", 0.1899),  # Ke = 10% + 1,165 × 6% + 2%
         ("WACC", "C19", 0.16776),  # 80% × 18,99% + 20% × 7,92%
         ("Projecao", "D8", 154_000),
-        ("Projecao", "D20", 20_753.6),  # 24.393,6 + 9.240 − 10.780 − 2.100
+        ("Projecao", "D21", 19_213.6),  # 24.393,6 + 9.240 − 10.780 − 1.540 − 2.100
+        ("Projecao", "D29", 92 / 365),  # de 30/09 a 31/12/2026
         ("Comps", "P20", 6.5),  # mediana de 5, 6, 7 e 8
         ("Comps", "I29", 26.324),  # (6,5 × 46.500 − 39.770 − 2.240 + 3.000) ÷ 10.000
         ("Transacoes", "K20", 7),  # mediana de 6, 7 e 8
@@ -47,19 +50,86 @@ def test_hand_checked_numbers(results: Workbook, sheet: str, cell: str, expected
     assert results[sheet][cell].value == pytest.approx(expected, rel=1e-9)
 
 
-def test_dcf_matches_independent_calculation(results: Workbook) -> None:
-    wacc, growth = 0.16776, 0.05
+def _independent_dcf(growth: float = 0.05, stub: float = 92 / 365) -> tuple[float, float, float]:
+    """DCF refeito fora da planilha: EV e valor por ação por Gordon, e por ação pelo múltiplo."""
+    wacc, revenue, bridge = 0.16776, 154_000, -39_770 - 2_240 + 3_000
     # Margens e prazos constantes: o FCFF cresce 10% ao ano, como a receita.
-    fcff = [20_753.6 * 1.1**year for year in range(5)]
-    present_value = sum(cf / (1 + wacc) ** (year + 0.5) for year, cf in enumerate(fcff))
-    terminal = fcff[-1] * (1 + growth) / (wacc - growth) / (1 + wacc) ** 5
-    enterprise_value = present_value + terminal
-    per_share = (enterprise_value - 39_770 - 2_240 + 3_000) / 10_000
+    fcff = [19_213.6 * 1.1**year for year in range(5)]
+    parts = [stub, 1, 1, 1, 1]
+    periods = [stub / 2] + [stub + year - 0.5 for year in range(1, 5)]
+    present_value = sum(
+        cash * part / (1 + wacc) ** period for cash, part, period in zip(fcff, parts, periods)
+    )
+    # Ano terminal: receita e giro (15% da receita) crescem a g.
+    last_revenue = revenue * 1.1**4
+    terminal_revenue = last_revenue * (1 + growth)
+    margin_after_tax = (0.30 - 0.06) * 0.66 + 0.06 - 0.07 - 0.01
+    terminal_fcff = terminal_revenue * margin_after_tax - 0.15 * (terminal_revenue - last_revenue)
+    gordon = terminal_fcff / (wacc - growth) / (1 + wacc) ** periods[-1]
+    multiple = 5 * last_revenue * 0.30 / (1 + wacc) ** (stub + 4)
+    enterprise_value = present_value + gordon
+    return (
+        enterprise_value,
+        (enterprise_value + bridge) / 10_000,
+        (present_value + multiple + bridge) / 10_000,
+    )
 
-    assert results["DCF"]["C22"].value == pytest.approx(enterprise_value, rel=1e-9)
-    assert results["DCF"]["C34"].value == pytest.approx(per_share, rel=1e-9)
-    # O centro da tabela de sensibilidade repete o valor por ação do DCF.
+
+def test_dcf_matches_independent_calculation(results: Workbook) -> None:
+    dcf = results["DCF"]
+    enterprise_value, per_share, _ = _independent_dcf()
+    assert dcf["C23"].value == pytest.approx(enterprise_value, rel=1e-9)
+    assert dcf["C35"].value == pytest.approx(per_share, rel=1e-9)
+    # O centro das tabelas de sensibilidade repete o valor por ação de cada método.
     assert results["Sensibilidade"]["E11"].value == pytest.approx(per_share, rel=1e-9)
+    assert results["Sensibilidade"]["E19"].value == pytest.approx(_independent_dcf()[2], rel=1e-9)
+
+
+def test_implied_growth_reproduces_the_exit_multiple(results: Workbook) -> None:
+    implied = results["DCF"]["C20"].value
+    _, gordon, _ = _independent_dcf(growth=implied)
+    _, _, multiple = _independent_dcf()
+    assert gordon == pytest.approx(multiple, rel=1e-9)
+
+
+def test_year_end_reference_date_uses_the_full_year(tmp_path: Path) -> None:
+    inputs = build_inputs()
+    inputs["Empresa"]["C11"] = date(2025, 12, 31)
+    results = _recalculated(inputs, tmp_path)
+    assert results["Projecao"]["D29"].value == 1
+    assert results["DCF"]["C35"].value == pytest.approx(_independent_dcf(stub=1)[1], rel=1e-9)
+
+
+def test_pre_ifrs16_ignores_new_leases(tmp_path: Path) -> None:
+    inputs = build_inputs()
+    inputs["Empresa"]["C14"] = 0
+    results = _recalculated(inputs, tmp_path)
+    assert results["Projecao"]["D19"].value == 0
+    assert results["DCF"]["C25"].value == pytest.approx(34_770)  # sem os arrendamentos
+
+
+@pytest.mark.parametrize(
+    ("sheet", "cell", "row", "status"),
+    [
+        ("WACC", "C6", 20, "PENDENTE"),  # Rf vazio não pode virar juro zero
+        ("DCF", "C5", 20, "PENDENTE"),
+        ("Empresa", "C11", 21, "PENDENTE"),
+    ],
+)
+def test_missing_essential_input_is_pending(
+    tmp_path: Path, sheet: str, cell: str, row: int, status: str
+) -> None:
+    inputs = build_inputs()
+    inputs[sheet][cell] = None
+    results = _recalculated(inputs, tmp_path)
+    assert results["Checagens"][f"F{row}"].value == status
+    assert read_results(results).valuation is None
+
+
+def test_reference_date_outside_year_one_is_an_error(tmp_path: Path) -> None:
+    inputs = build_inputs()
+    inputs["Empresa"]["C11"] = date(2027, 3, 31)
+    assert _recalculated(inputs, tmp_path)["Checagens"]["F21"].value == "ERRO"
 
 
 def test_reference_date_in_headers(results: Workbook) -> None:
@@ -68,9 +138,9 @@ def test_reference_date_in_headers(results: Workbook) -> None:
 
 def test_checks_are_clean(results: Workbook) -> None:
     sheet = results["Checagens"]
-    status = {sheet[f"B{row}"].value: sheet[f"F{row}"].value for row in range(8, 22)}
-    # As checagens 13 e 14 são confirmações manuais do analista.
-    assert status == {n: "OK" for n in range(1, 13)} | {13: "PENDENTE", 14: "PENDENTE"}
+    status = {sheet[f"B{row}"].value: sheet[f"F{row}"].value for row in range(8, 25)}
+    # As checagens 16 e 17 são confirmações manuais do analista.
+    assert status == {n: "OK" for n in range(1, 16)} | {16: "PENDENTE", 17: "PENDENTE"}
 
 
 def test_no_formula_errors(results: Workbook) -> None:

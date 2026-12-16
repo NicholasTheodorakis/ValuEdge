@@ -45,6 +45,7 @@ DRIVERS = (
     Driver(44, "Prazo de estocagem", percent=False),
     Driver(50, "Prazo de pagamento", percent=False),
     Driver(56, "Outros itens de giro sobre a receita"),
+    Driver(62, "Novos arrendamentos sobre a receita"),
 )
 WACC_ITEMS = (
     Single("WACC", "C6", "Taxa livre de risco (%)"),

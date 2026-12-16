@@ -40,14 +40,14 @@ def _example(**changes: dict) -> bytes:
 
 def test_example_company_and_new_assumption() -> None:
     app = _run()
-    assert _metric(app, "Valor por ação (DCF)") == "R$ 17,13"
+    assert _metric(app, "Valor por ação (DCF)") == "R$ 18,21"
 
     risk_free = next(item for item in app.number_input if item.label == "Taxa livre de risco (%)")
     risk_free.set_value(12.0)
     next(item for item in app.button if item.label == "Calcular").click().run()
     assert not app.exception
-    assert _metric(app, "Valor por ação (DCF)") == "R$ 14,64"
-    assert any("14,64" in item.value and "17,13" in item.value for item in app.success)
+    assert _metric(app, "Valor por ação (DCF)") == "R$ 15,60"
+    assert any("15,60" in item.value and "18,21" in item.value for item in app.success)
 
     saved = openpyxl.load_workbook(BytesIO(app.session_state["data"]))
     assert saved["WACC"]["C6"].value == 0.12
@@ -59,7 +59,7 @@ def test_scenario_switch_recalculates() -> None:
     app = _run()
     app.segmented_control(key="scenario").set_value("Otimista").run()
     assert not app.exception
-    assert _metric(app, "Valor por ação (DCF)") == "R$ 20,59"
+    assert _metric(app, "Valor por ação (DCF)") == "R$ 22,36"
 
 
 def test_upload_shows_the_attached_company() -> None:
@@ -71,7 +71,7 @@ def test_upload_shows_the_attached_company() -> None:
     app.file_uploader[0].set_value(("empresa.xlsx", data, "application/octet-stream")).run()
     assert not app.exception
     assert app.header[0].value == "Empresa Anexada S.A."
-    assert _metric(app, "Valor por ação (DCF)") == "R$ 11,16"
+    assert _metric(app, "Valor por ação (DCF)") == "R$ 11,37"
 
 
 def test_manual_confirmation_is_written_to_the_file() -> None:
@@ -79,7 +79,7 @@ def test_manual_confirmation_is_written_to_the_file() -> None:
     app.checkbox[0].check().run()
     assert not app.exception
     saved = openpyxl.load_workbook(BytesIO(app.session_state["data"]))
-    assert saved["Checagens"]["D20"].value == 0
+    assert saved["Checagens"]["D23"].value == 0
 
 
 def test_error_blocks_the_valuation() -> None:
@@ -109,9 +109,9 @@ def test_refuses_other_files() -> None:
 
 def test_refuses_model_with_changed_formula(tmp_path: Path) -> None:
     workbook = openpyxl.load_workbook(MODEL_PATH)
-    workbook["DCF"]["C22"] = 999
+    workbook["DCF"]["C23"] = 999
     workbook.save(tmp_path / "alterado.xlsx")
-    assert "DCF!C22" in find_problem((tmp_path / "alterado.xlsx").read_bytes())
+    assert "DCF!C23" in find_problem((tmp_path / "alterado.xlsx").read_bytes())
 
 
 @pytest.mark.parametrize(

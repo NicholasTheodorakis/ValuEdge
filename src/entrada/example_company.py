@@ -78,6 +78,7 @@ ASSUMPTIONS = {
     44: (60, 60, 65),  # PME
     50: (48, 48, 45),  # PMP
     56: (-0.02, -0.02, -0.02),  # outros itens de giro
+    62: (0.01, 0.01, 0.01),  # novos arrendamentos
 }
 
 COMPARABLES = [  # nome, ticker, preço, ações, dív. líquida, receita, EBITDA, lucro, beta

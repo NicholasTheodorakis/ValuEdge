@@ -2,6 +2,24 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 16/12/2026 — Modelo v1.2: revisão do DCF
+
+Decisões do Nicholas, com o efeito isolado de cada uma no valor por ação da empresa fictícia (antes: R$ 17,13):
+
+| Decisão | Antes | Agora | Efeito isolado |
+|---|---|---|---|
+| **Período parcial** | O fluxo do ano 1 entrava inteiro, com a dívida líquida da data-base | Só entra a parte entre a data-base e 31/12, e o desconto vai até a data-base | R$ 18,07 |
+| **IFRS 16** | Arrendamentos na dívida, sem renovação no fluxo | Nova premissa "Novos arrendamentos (% da receita)", descontada do FCFF no pós-IFRS 16 | R$ 15,57 |
+| **Gordon** | Descontado no fim do ano 5 | Descontado no meio do ano 5, como os fluxos; o múltiplo continua no fim | R$ 18,13 |
+| **Ano terminal** | FCFF do ano 5 × (1 + g) | Coluna própria: receita e capital de giro crescem a g, com margens e capex do ano 5 | R$ 17,73 |
+
+- **Resultado com as quatro mudanças: R$ 18,21** (otimista R$ 22,36; pessimista R$ 11,37).
+- **Teste de coerência do IFRS 16:** pós = R$ 18,21; pré = R$ 18,49 (margem de 28,8% e D&A de 5%, sem arrendamentos na dívida).
+- **Novas checagens:** 13 (WACC, valor terminal e ações preenchidos), 14 (data-base dentro do ano 1) e 15 (Equity Value positivo). Antes, uma taxa livre de risco vazia virava zero e o modelo mostrava R$ 61,76 sem avisar. As confirmações manuais viraram 16 e 17.
+- **Simplificação assumida:** o fluxo do ano 1 é proporcional aos dias, sem sazonalidade, e a variação do capital de giro parte do último exercício, não da data-base.
+- **Conferência:** 1.820 de 1.820 fórmulas iguais no Excel e no LibreOffice, e DCF refeito fora da planilha nos testes.
+- Planilhas preenchidas na v1.1 precisam ser copiadas para a v1.2; o painel recusa a versão antiga e explica.
+
 ## 16/12/2026 — Primeira versão do painel
 
 - **Decisão do Nicholas:** o produto é um painel onde se faz tudo; o Excel é o resultado que se baixa no fim. A tela passou à frente da leitura da CVM.

@@ -64,7 +64,7 @@ def use_file(source: str, data: bytes) -> None:
     if state.get("source") != source:
         state.source, state.data = source, data
         state.version = state.get("version", 0) + 1
-        for key in ("scenario", "manual_13", "manual_14"):
+        for key in ("scenario", *(f"manual_{number}" for number in MANUAL_CHECKS)):
             state.pop(key, None)
 
 
@@ -232,7 +232,8 @@ def assumptions_tab(book: Workbook, inputs_book: Workbook, results: Results) -> 
                 "Critério de arrendamentos",
                 criteria,
                 index=0 if post else 1,
-                help="Ao trocar, revise a margem EBITDA e a D&A: elas precisam estar no mesmo critério.",
+                help="Ao trocar, revise a margem EBITDA e a D&A: elas precisam estar no mesmo critério. "
+                "Os novos arrendamentos só contam no pós-IFRS 16.",
             )
             wanted["Empresa"] = {"C14": 1 if chosen == criteria[0] else 0}
 
@@ -359,8 +360,8 @@ def checks_tab(results: Results, inputs_book: Workbook) -> None:
     st.subheader("Confirmações do analista", anchor=False)
     st.caption("O programa não consegue conferir estes dois itens por você.")
     labels = {
-        13: "Os comparáveis usam o mesmo critério de IFRS 16 da empresa avaliada.",
-        14: "Todos os números digitados têm a fonte registrada na aba Fontes.",
+        16: "Os comparáveis usam o mesmo critério de IFRS 16 da empresa avaliada.",
+        17: "Todos os números digitados têm a fonte registrada na aba Fontes.",
     }
     for number, label in labels.items():
         key = f"manual_{number}"

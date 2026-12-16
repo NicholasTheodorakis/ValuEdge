@@ -37,3 +37,14 @@ def test_account_code_list_survives_filling(tmp_path: Path) -> None:
     catalog = workbook["Catalogo"]
     assert all(catalog[f"B{row}"].value for row in range(6, 92))
     assert catalog.max_row == 91
+
+
+def test_discount_rows_show_decimals() -> None:
+    sheet = openpyxl.load_workbook(MODEL_PATH)["Projecao"]
+    assert sheet["D29"].number_format == "0.0%"
+    assert sheet["D30"].number_format == "0.00"
+
+
+def test_version_in_readme_sheet_matches_the_file_name() -> None:
+    version = openpyxl.load_workbook(MODEL_PATH)["LEIAME"]["C30"].value
+    assert version.startswith(MODEL_PATH.stem[-4:])
