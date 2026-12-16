@@ -12,7 +12,7 @@ Em desenvolvimento. MVP previsto para março de 2027.
 
 | Etapa | Situação |
 |---|---|
-| Modelo padrão de Excel (DRE, BP, DFC, WACC, DCF, comparáveis, transações, football field, checagens) | Pronto, v1.4 |
+| Modelo padrão de Excel (DRE, BP, DFC, WACC, DCF, comparáveis, transações, football field, checagens) | Pronto, v1.5 |
 | Preencher o modelo sem sobrescrever fórmulas | Pronto |
 | Recalcular o modelo e ler os resultados | Pronto |
 | Ler dados abertos da CVM (DFP e ITR) | Pronto para a primeira empresa (WEG) |

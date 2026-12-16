@@ -93,7 +93,8 @@ def find_changes(workbook: Workbook, wanted: Inputs) -> Inputs:
     return changes
 
 
-def _format(value: CellValue, percent: bool) -> str:
+def format_value(value: CellValue, percent: bool) -> str:
+    """Texto da premissa em português: 0,125 vira 12,5%."""
     shown = to_display(value, percent)
     if shown is None:
         return "(vazio)"
@@ -111,7 +112,7 @@ def _driver_entries(cells: dict[str, CellValue], first_year: int) -> list[tuple[
                 address = f"{column}{driver.row + offset}"
                 if address in cells:
                     years.append(str(first_year + index))
-                    values.append(_format(cells[address], driver.percent))
+                    values.append(format_value(cells[address], driver.percent))
             if years:
                 shown = values[0] if len(set(values)) == 1 else " / ".join(values)
                 entries.append((driver.name, scenario, ", ".join(years), shown))
@@ -129,7 +130,7 @@ def log_entries(
     entries = _driver_entries(changes.get("Premissas", {}), int(last_year) + 1)
     for item in WACC_ITEMS + TAX_ITEMS + TERMINAL_ITEMS:
         if item.cell in changes.get(item.sheet, {}):
-            value = _format(changes[item.sheet][item.cell], item.percent)
+            value = format_value(changes[item.sheet][item.cell], item.percent)
             entries.append((item.name.removesuffix(" (%)"), "Todos", "—", value))
     if not entries:
         return {}

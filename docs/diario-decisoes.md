@@ -2,6 +2,17 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 16/12/2026 — Modelo v1.5: WACC da WEG
+
+- **Decisão do Nicholas:** partir do juro dos EUA, convertido para reais. WACC de 14,2% (Ke de 14,4%). A alternativa, com a NTN-F longa, daria cerca de 18,7%, porque embute inflação perto de 6,7%.
+- **Componentes:** taxa livre de risco de 6,86% (Treasury de 4,86%, IPCA de 4,02%, inflação dos EUA de 2,07%); beta desalavancado de 1,04; prêmio de mercado de 4,2%; risco-país de 3,1%; D/E de 2,3%. Cada um tem fonte e justificativa nas abas Fontes e LogPremissas.
+- **Conversão visível na planilha:** bloco novo em `WACC!B21:E25`, que alimenta a coluna de referência da taxa livre de risco. Nenhuma fórmula do cálculo mudou: a empresa fictícia continua em R$ 18,21.
+- **D/E com dívida bruta.** A referência do modelo usa a dívida líquida, que na WEG é negativa. Com D/E zero, o WACC seria de 14,3%.
+- **Estimativas a trocar:** custo da dívida (8,85%) e beta (setores dos EUA, não emergentes).
+- **Coerência:** as projeções e o g da WEG devem usar a mesma inflação de 4%.
+- **Cotação:** R$ 46,54, fechamento de 15/12/2026.
+- **Conferência:** 1.823 de 1.823 fórmulas iguais no Excel e no LibreOffice.
+
 ## 16/12/2026 — Modelo v1.4: alíquota gradual
 
 - **Decisão do Nicholas para a WEG:** 17% no ano 1, subindo em linha reta até 34% no ano 5 e na perpetuidade (17%; 21,25%; 25,5%; 29,75%; 34%). A alíquota efetiva foi de 16,8% no LTM e de 11% a 20% nos últimos cinco anos.

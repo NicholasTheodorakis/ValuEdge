@@ -19,7 +19,7 @@ from src.padronizacao.cvm_accounts import (
     classify,
     equity_movements,
 )
-from src.valuation.assumptions import LOG_ROWS
+from src.valuation.assumptions import LOG_ROWS, format_value
 
 LAST_YEAR = 2025  # último exercício com DFP publicada; muda quando sair a DFP seguinte
 PENDING = "PENDENTE"
@@ -28,14 +28,66 @@ SOURCE_ROWS_START = 7
 
 
 @dataclass(frozen=True)
+class Datum:
+    """Número que não vem das demonstrações, com a origem dele."""
+
+    sheet: str
+    cell: str
+    name: str
+    value: float | date
+    period: str
+    source: str
+    percent: bool = True
+    reason: str = ""  # preenchido = premissa decidida pelo analista, registrada em LogPremissas
+
+
+@dataclass(frozen=True)
 class Company:
     name: str
     ticker: str
     cnpj: str
     sector: str
-    first_year_tax: float | None = None  # decisão do analista; None = alíquota de longo prazo
-    tax_reason: str = ""
+    data: tuple[Datum, ...] = ()
+    consulted: date | None = None  # data da consulta e da decisão
 
+
+_DAMODARAN = "Damodaran, 01/07/2026 (tabela do InvestLog)"
+_WEG_DATA = (
+    Datum("Empresa", "C17", "Preço", 46.54, "15/12/2026", "ibovX, fechamento da WEGE3", percent=False),
+    Datum("Empresa", "C18", "Data da cotação", date(2026, 12, 15), "15/12/2026", "ibovX", percent=False),
+    Datum("WACC", "C22", "Juro do Treasury de 10 anos", 0.0486, "14/12/2026", "FRED, série DGS10"),
+    Datum("WACC", "C23", "Inflação de longo prazo no Brasil", 0.0402, "2028", "Focus de 04/12/2026 (Sou Brasília)"),
+    Datum("WACC", "C24", "Inflação de longo prazo nos EUA", 0.0207, "15/12/2026", "FRED, série T10YIE"),
+    Datum(
+        "Empresa", "C24", "Alíquota no ano 1", 0.17, "Ano 1", "DRE, linha da alíquota efetiva (LTM)",
+        reason="Alíquota efetiva de 17% no LTM; sobe até 34% porque o benefício pode não durar",
+    ),
+    Datum(
+        "WACC", "C6", "Taxa livre de risco", 0.0686, "Todos", "Conta em WACC!C22:C25",
+        reason="Juro dos EUA convertido para R$ com IPCA de 4%; a NTN-F embute inflação perto de 6,7%",
+    ),
+    Datum(
+        "WACC", "C7", "Beta desalavancado", 1.04, "Todos", "Damodaran, betas dos EUA de janeiro de 2026",
+        percent=False,
+        reason="Média de equipamentos elétricos (1,19) e máquinas (0,89), corrigidos pelo caixa",
+    ),
+    Datum(
+        "WACC", "C8", "Dívida ÷ equity alvo", 0.023, "Todos", "BP em 30/09/2026 e cotação de 15/12/2026",
+        reason="Estrutura atual a valor de mercado: dívida bruta com arrendamentos ÷ valor de mercado",
+    ),
+    Datum(
+        "WACC", "C11", "Prêmio de risco de mercado", 0.042, "Todos", _DAMODARAN,
+        reason="Prêmio de mercado maduro: 7,30% do Brasil menos 3,10% de risco-país",
+    ),
+    Datum(
+        "WACC", "C12", "Prêmio de risco país", 0.031, "Todos", _DAMODARAN,
+        reason="Somado porque o juro de partida é o dos EUA",
+    ),
+    Datum(
+        "WACC", "C15", "Custo da dívida antes do IR", 0.0885, "Todos", _DAMODARAN,
+        reason="Estimativa: taxa livre de risco + 1,99% de spread soberano; falta o custo real na nota",
+    ),
+)
 
 COMPANIES = {
     "WEG (WEGE3)": Company(
@@ -43,8 +95,8 @@ COMPANIES = {
         "WEGE3",
         "84.429.695/0001-11",
         "Máquinas e equipamentos",
-        first_year_tax=0.17,
-        tax_reason="Alíquota efetiva de 17% no LTM; sobe até 34% porque o benefício pode não durar",
+        data=_WEG_DATA,
+        consulted=date(2026, 12, 16),
     ),
 }
 
@@ -62,6 +114,7 @@ MISSING = (
         "Contrato ou covenant que inclua os dividendos a pagar na dívida líquida (sem ele, ficam fora)",
         "Nota de empréstimos e escrituras de debêntures",
     ),
+    ("WACC", "Kd", "Custo da dívida em reais (o modelo usa uma estimativa)", "Nota de empréstimos"),
     ("Empresa", "Preço", "Cotação da ação e data", "B3"),
 )
 
@@ -140,7 +193,6 @@ def fill(company: Company, last_year: int, reference: date, today: date) -> Fill
     data = pd.concat([read_statements(path, company.cnpj) for path in annual + quarterly])
 
     result = Filled({"Empresa": _company_cells(company, last_year, reference)})
-    result.inputs["LogPremissas"] = _tax_decision(company, today)
     sources: list[tuple] = []
     rows = _model_rows()
 
@@ -204,8 +256,14 @@ def fill(company: Company, last_year: int, reference: date, today: date) -> Fill
     sources.append(
         ("Empresa", "Ações (mil)", f"{reference:%d/%m/%Y}", net, document, "Emitidas − tesouraria", today, "")
     )
+    result.inputs["LogPremissas"] = _log_cells(company)
+    for item in company.data:
+        result.inputs.setdefault(item.sheet, {})[item.cell] = item.value
+        sources.append(
+            (item.sheet, item.name, item.period, item.value, item.source, item.cell, company.consulted, item.reason)
+        )
     for sheet, code, what, where in MISSING:
-        if code not in rows or not any(source[1] == code for source in sources):
+        if not any(source[1] == code for source in sources):
             sources.append((sheet, code, "Todos", PENDING, "Não está nos dados estruturados", where, today, what))
     for problem in result.problems:
         sources.append(("—", "—", "—", PENDING, "CVM", "Leitura das contas", today, problem))
@@ -241,21 +299,16 @@ def accumulated(company: Company, end: date) -> dict[str, float]:
     }
 
 
-def _tax_decision(company: Company, today: date) -> dict:
-    """Registro em LogPremissas da alíquota inicial já decidida para a empresa."""
-    if company.first_year_tax is None:
-        return {}
-    row = (
-        f"{today:%d/%m/%Y}",
-        "Alíquota no ano 1",
-        "Todos",
-        "—",
-        f"{company.first_year_tax:.0%}",
-        company.tax_reason,
-        "DRE, linha da alíquota efetiva (LTM)",
-        "Analista",
-    )
-    return {f"{column}{LOG_ROWS[0]}": value for column, value in zip("BCDEFGHI", row)}
+def _log_cells(company: Company) -> dict:
+    """Registro em LogPremissas das premissas já decididas para a empresa."""
+    cells = {}
+    for row, item in zip(LOG_ROWS, (item for item in company.data if item.reason)):
+        shown = format_value(item.value, item.percent)
+        content = (
+            f"{company.consulted:%d/%m/%Y}", item.name, "Todos", "—", shown, item.reason, item.source, "Analista",
+        )
+        cells |= {f"{column}{row}": value for column, value in zip("BCDEFGHI", content)}
+    return cells
 
 
 def _company_cells(company: Company, last_year: int, reference: date) -> dict:
@@ -269,7 +322,6 @@ def _company_cells(company: Company, last_year: int, reference: date) -> dict:
         "C9": f"CVM — DFP {last_year} e ITR {quarter}T{reference:%y} (consolidado)",
         "C10": last_year,
         "C11": reference,
-        "C24": company.first_year_tax,
     }
 
 

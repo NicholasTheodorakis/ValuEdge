@@ -28,6 +28,9 @@
 
 ## Decisões de finanças para o Nicholas
 - [x] **IFRS 16 no DCF.** Resolvido na v1.2 com a premissa de novos arrendamentos. (16/12/2026)
+- [x] **WACC da WEG.** 14,2%, partindo do juro dos EUA. (16/12/2026)
+- [ ] **Melhorar as estimativas do WACC da WEG.** Custo da dívida em reais (nota de empréstimos) e beta de mercados emergentes (planilha do Damodaran).
+- [ ] **Atualizar a cotação e os dados de mercado da WEG** antes de apresentar: hoje são fixos, com data de dezembro de 2026.
 - [x] **Alíquota da WEG.** 17% no ano 1, subindo em linha reta até 34% no ano 5. (16/12/2026)
 - [x] **Dividendos declarados e não pagos.** Ficam fora da dívida líquida, salvo contrato ou covenant que os inclua. (16/12/2026)
 - [ ] **Covenants da WEG.** Conferir na nota de empréstimos se há cláusula que inclua os dividendos a pagar (R$ 4,6 bi em 30/09/2026).

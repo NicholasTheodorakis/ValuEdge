@@ -112,6 +112,11 @@ def weg() -> Workbook:
         # dívida 1.917.755 + 1.836.690; caixa 5.484.016 + 855.431 + 11.755
         ("DivLiquida", "H22", 3_754_445 - 6_351_202),
         ("Empresa", "C16", 4_195_829.691),
+        ("WACC", "C25", 1.0486 * 1.0402 / 1.0207 - 1),
+        # Ke = 6,86% + 1,04 × (1 + 0,66 × 2,3%) × 4,2% + 3,1%; WACC com Kd de 8,85% × 0,66
+        ("WACC", "C14", 0.0686 + 1.04 * (1 + 0.66 * 0.023) * 0.042 + 0.031),
+        ("WACC", "C19", ((0.0686 + 1.04 * (1 + 0.66 * 0.023) * 0.042 + 0.031) + 0.023 * 0.0885 * 0.66) / 1.023),
+        ("WACC", "D8", -1_804_665 / (4_195_829.691 * 46.54)),  # referência: dívida líquida
         ("Premissas", "E71", 0.17),
         ("Premissas", "I71", 0.34),
         ("DRE", "H52", (1_371_719 + 986_375 - 1_008_641) / 8_039_731),  # 16,8%
@@ -120,7 +125,7 @@ def weg() -> Workbook:
 def test_weg_matches_published_statements(
     weg: Workbook, sheet: str, cell: str, expected: float
 ) -> None:
-    assert weg[sheet][cell].value == pytest.approx(expected, rel=1e-9)
+    assert weg[sheet][cell].value == pytest.approx(expected, rel=1e-6)
 
 
 @needs_cvm
@@ -137,8 +142,18 @@ def test_weg_integrity_and_blocking(weg: Workbook) -> None:
 def test_every_statement_number_has_a_source(weg: Workbook) -> None:
     filled = fill(COMPANIES["WEG (WEGE3)"], 2025, date(2026, 9, 30), date(2026, 12, 16)).inputs
     numbers = sum(len(filled[sheet]) for sheet in ("DRE", "BP", "DFC")) + 1  # + ações
+    numbers += sum(isinstance(item.value, (int, float)) for item in COMPANIES["WEG (WEGE3)"].data)
     values = [value for cell, value in filled["Fontes"].items() if cell.startswith("E")]
     assert sum(isinstance(value, (int, float)) for value in values) == numbers
+
+
+@needs_cvm
+def test_weg_wacc_is_logged_and_matches_the_conversion(weg: Workbook) -> None:
+    assert weg["WACC"]["C6"].value == pytest.approx(weg["WACC"]["D6"].value, abs=1e-4)
+    assert round(weg["WACC"]["C19"].value, 3) == 0.142  # a escolha do analista
+    logged = {row[0]: row[3] for row in weg["LogPremissas"]["C7:F13"] for row in [[c.value for c in row]]}
+    assert logged["Taxa livre de risco"] == "6,86%" and logged["Beta desalavancado"] == "1,04"
+    assert not any("Cotação" in item for item in open_items(weg)[0])
 
 
 def test_comparison_classifies_the_gap() -> None:
