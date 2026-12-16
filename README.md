@@ -12,11 +12,11 @@ Em desenvolvimento. MVP previsto para março de 2027.
 
 | Etapa | Situação |
 |---|---|
-| Modelo padrão de Excel (DRE, BP, DFC, WACC, DCF, comparáveis, transações, football field, checagens) | Pronto, v1.2 |
+| Modelo padrão de Excel (DRE, BP, DFC, WACC, DCF, comparáveis, transações, football field, checagens) | Pronto, v1.3 |
 | Preencher o modelo sem sobrescrever fórmulas | Pronto |
 | Recalcular o modelo e ler os resultados | Pronto |
-| Ler dados abertos da CVM | A fazer |
-| Padronizar contas | A fazer |
+| Ler dados abertos da CVM (DFP e ITR) | Pronto para a primeira empresa (WEG) |
+| Padronizar contas da CVM | Pronto para a primeira empresa (WEG) |
 | Painel: anexar planilha no formato do modelo, mudar premissas, ver resultado e checagens, baixar o Excel | Primeira versão pronta |
 | Estrutura do pitchbook | A fazer |
 

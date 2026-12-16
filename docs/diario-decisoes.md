@@ -2,8 +2,16 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
-## 16/12/2026 — Modelo v1.2: revisão do DCF
+## 16/12/2026 — Primeira empresa real: WEG
 
+- **Empresa escolhida pelo Nicholas:** WEG. O programa lê as DFPs de 2021 a 2025 e os ITRs de 2025 e 2026 nos dados abertos da CVM (consulta em 16/12/2026).
+- **Classificação pela descrição quando o código não é fixo.** A empresa pode usar o mesmo código para contas diferentes em anos diferentes, e a WEG faz isso no fluxo de caixa. Conta sem regra vira PENDENTE.
+- **Publicação mais recente de cada período.** Vale a coluna comparativa do documento seguinte, que traz as reclassificações. Na WEG, isso muda o caixa operacional de 2021 (R$ 939 mi para R$ 1.056 mi) e de 2022 (R$ 2.983 mi para R$ 2.937 mi).
+- **Conferência:** balanço, caixa e PL fecham com diferença zero em todos os períodos, e cada número tem a origem na aba Fontes.
+- **Comparação com números publicados pela imprensa:** 9 de 11 métricas dentro de 2%, 1 explicada (derivativos no caixa líquido) e 1 a investigar (capex do 3T26). Ainda falta comparar com o release oficial e com research.
+- **Modelo v1.3:** a variação cambial do caixa no LTM (`DFC!H44`) não tinha fórmula; agora é G + I − J, como as outras linhas. Nada mais mudou.
+
+## 16/12/2026 — Modelo v1.2: revisão do DCF
 Decisões do Nicholas, com o efeito isolado de cada uma no valor por ação da empresa fictícia (antes: R$ 17,13):
 
 | Decisão | Antes | Agora | Efeito isolado |

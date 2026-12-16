@@ -1,0 +1,258 @@
+"""Preenche o modelo com as demonstrações de uma companhia aberta (dados abertos da CVM)."""
+
+from dataclasses import dataclass, field
+from datetime import date
+from functools import lru_cache
+
+import openpyxl
+import pandas as pd
+from openpyxl.workbook import Workbook
+
+from src.config import MODEL_PATH
+from src.entrada.cvm import download, read_share_count, read_statements
+from src.excel.writer import Inputs
+from src.padronizacao.cvm_accounts import (
+    EQUITY_METHOD,
+    PROFIT,
+    SKIP,
+    Line,
+    classify,
+    equity_movements,
+)
+
+LAST_YEAR = 2025  # último exercício com DFP publicada; muda quando sair a DFP seguinte
+PENDING = "PENDENTE"
+REVIEW = "Revisar classificação"
+SOURCE_ROWS_START = 7
+
+
+@dataclass(frozen=True)
+class Company:
+    name: str
+    ticker: str
+    cnpj: str
+    sector: str
+
+
+COMPANIES = {
+    "WEG (WEGE3)": Company("WEG S.A.", "WEGE3", "84.429.695/0001-11", "Máquinas e equipamentos"),
+}
+
+# O que a CVM não publica em dados estruturados: (aba, código, o que falta, onde procurar).
+MISSING = (
+    ("DRE", "DADU", "Depreciação de direito de uso", "Nota de arrendamentos ou de imobilizado"),
+    ("DRE", "NREC", "Itens não recorrentes", "Julgamento do analista, com o release de resultados"),
+    ("DRE", "RB / DED", "Receita bruta e deduções", "Nota de receita"),
+    ("BP", "RSAC", "Risco sacado, se houver", "Nota de fornecedores"),
+    ("DFC", "ARRP", "Pagamento de arrendamentos", "Nota de arrendamentos"),
+    ("DivLiquida", "Cronograma", "Vencimentos da dívida por ano", "Nota de empréstimos"),
+    ("Empresa", "Preço", "Cotação da ação e data", "B3"),
+)
+
+
+@dataclass
+class Filled:
+    inputs: Inputs
+    problems: list[str] = field(default_factory=list)
+
+
+@lru_cache(maxsize=1)
+def _model_rows() -> dict[str, tuple[str, int]]:
+    """Onde fica cada código do Catalogo: {código: (aba, linha)}, lido do próprio modelo."""
+    workbook = openpyxl.load_workbook(MODEL_PATH)
+    codes = {row[0].value for row in workbook["Catalogo"]["B6:B91"]}
+    return {
+        cell.value: (sheet, cell.row)
+        for sheet in ("DRE", "BP", "DFC")
+        for row in workbook[sheet].iter_rows(min_row=7, min_col=9)
+        for cell in row
+        if isinstance(cell.value, str) and cell.value in codes
+    }
+
+
+def _document(row: pd.Series) -> str:
+    kind = "DFP" if row["DT_REFER"].endswith("12-31") else "ITR"
+    label = f"CVM — {kind} {pd.Timestamp(row['DT_REFER']):%d/%m/%Y} consolidado, versão {row['VERSAO']}"
+    return label + (" (coluna comparativa)" if row["DT_FIM_EXERC"] != row["DT_REFER"] else "")
+
+
+def _accounts(data: pd.DataFrame, statement: str, end: str) -> tuple[pd.DataFrame, str]:
+    """Contas de uma demonstração no período que termina em `end`, da publicação mais recente."""
+    kinds = ["DFC_MI", "DFC_MD"] if statement == "DFC" else [statement]
+    rows = data[data["statement"].isin(kinds) & (data["DT_FIM_EXERC"] == end)]
+    if statement not in ("BPA", "BPP"):
+        rows = rows[rows["DT_INI_EXERC"] == f"{end[:4]}-01-01"]
+    if statement == "DMPL":
+        rows = rows[rows["COLUNA_DF"].str.strip() == "Patrimônio Líquido Consolidado"]
+    if rows.empty:
+        raise ValueError(f"A CVM não tem {statement} consolidado da empresa até {end}.")
+    rows = rows[rows["DT_REFER"] == rows["DT_REFER"].max()]
+    table = rows.rename(columns={"CD_CONTA": "code", "DS_CONTA": "name_"})[["code", "name_", "value"]]
+    return table, _document(rows.iloc[0])
+
+
+def _cash_flow(lines: dict[str, Line], income: dict[str, Line]) -> dict[str, Line]:
+    """Ajusta a DFC para o formato do modelo, que parte do lucro líquido."""
+
+    def amount(source: dict[str, Line], code: str) -> float:
+        return source[code].value if code in source else 0.0
+
+    current, deferred = amount(income, "IRC"), amount(income, "IRD")
+    before_tax = sum(
+        amount(income, code)
+        for code in ("RL", "CPV", "DV", "DGA", "PERD", "OROD", "EQP", "RF", "DF")
+    )
+    net_income = before_tax + current + deferred + amount(income, "LLDESC")
+    base = amount(lines, PROFIT)
+    if deferred and "DIRD" not in lines and base != net_income:
+        lines["DIRD"] = Line(-deferred, ["3.08.02"])
+        base += deferred
+    rest = base - net_income  # quando a DFC parte do lucro antes do IR, é o IR corrente
+    if abs(rest) > 1:
+        lines.setdefault("DOCG", Line()).add(rest, "3.08.01")
+    # O modelo já desconta a equivalência da DRE; só uma eventual diferença entra aqui.
+    equity_gap = amount(lines, EQUITY_METHOD) + amount(income, "EQP")
+    if abs(equity_gap) > 1:
+        lines.setdefault("DPRO", Line()).add(equity_gap, "6.01 equivalência")
+    return lines
+
+
+def fill(company: Company, last_year: int, reference: date, today: date) -> Filled:
+    """Monta as entradas do modelo com 5 anos, a data-base e os acumulados para o LTM."""
+    annual = [download("DFP", year) for year in range(last_year - 4, last_year + 1)]
+    quarterly = [download("ITR", year) for year in (last_year, last_year + 1)]
+    data = pd.concat([read_statements(path, company.cnpj) for path in annual + quarterly])
+
+    result = Filled({"Empresa": _company_cells(company, last_year, reference)})
+    sources: list[tuple] = []
+    rows = _model_rows()
+
+    def put(column: str, period: str, lines: dict[str, Line], document: str) -> None:
+        for code, line in lines.items():
+            if code in (SKIP, PROFIT, EQUITY_METHOD):
+                continue
+            sheet, row = rows[code]
+            value = round(line.value, 2)
+            result.inputs.setdefault(sheet, {})[f"{column}{row}"] = value
+            note = f"{REVIEW}: {'; '.join(line.review)}" if line.review else ""
+            sources.append(
+                (sheet, code, period, value, document, f"Conta {' + '.join(line.accounts)}", today, note)
+            )
+
+    years = {column: last_year - 4 + index for index, column in enumerate("CDEFG")}
+    prior = reference.replace(year=reference.year - 1)
+    flows = {column: f"{year}-12-31" for column, year in years.items()}
+    flows |= {"I": reference.isoformat(), "J": prior.isoformat()}
+    names = {column: str(year) for column, year in years.items()}
+    names |= {"I": f"Acum. até {reference:%d/%m/%Y}", "J": f"Acum. até {prior:%d/%m/%Y}"}
+
+    for column, end in flows.items():
+        table, document = _accounts(data, "DRE", end)
+        income, problems = classify("DRE", table)
+        put(column, names[column], income, document)
+        table, document = _accounts(data, "DFC", end)
+        cash, more = classify("DFC", table)
+        put(column, names[column], _cash_flow(cash, income), document)
+        result.problems += [f"{names[column]} — {item}" for item in problems + more]
+        balances = table.set_index("code")["value"]
+        if column == "C":
+            put("C", names["C"], {"CXI": Line(balances["6.05.01"], ["6.05.01"])}, document)
+        if column == "J":
+            put("H", "LTM", {"CXI": Line(balances["6.05.02"], ["6.05.02"])}, document)
+
+    stocks = {column: f"{year}-12-31" for column, year in years.items()} | {"H": reference.isoformat()}
+    for column, end in stocks.items():
+        label = names.get(column, f"{reference:%d/%m/%Y}")
+        for statement in ("BPA", "BPP"):
+            table, document = _accounts(data, statement, end)
+            lines, problems = classify(statement, table)
+            if statement == "BPA":
+                goodwill = table[
+                    table["code"].str.startswith("1.02.04.")
+                    & table["name_"].str.contains("goodwill|ágio", case=False)
+                ]
+                if not goodwill.empty:
+                    lines["GW"] = Line(goodwill["value"].iloc[0], [goodwill["code"].iloc[0]])
+            put(column, label, lines, document)
+            result.problems += [f"{label} — {item}" for item in problems]
+        if column in "DEFG":
+            table, document = _accounts(data, "DMPL", end)
+            put(column, label, equity_movements(table), document)
+
+    shares = read_share_count(quarterly[-1], company.cnpj)
+    shares = shares[shares["DT_REFER"] == reference.isoformat()].iloc[-1]
+    net = (int(shares["QT_ACAO_TOTAL_CAP_INTEGR"]) - int(shares["QT_ACAO_TOTAL_TESOURO"])) / 1_000
+    result.inputs["Empresa"]["C16"] = net
+    document = f"CVM — ITR {reference:%d/%m/%Y}, composição do capital"
+    sources.append(
+        ("Empresa", "Ações (mil)", f"{reference:%d/%m/%Y}", net, document, "Emitidas − tesouraria", today, "")
+    )
+    for sheet, code, what, where in MISSING:
+        if code not in rows or not any(source[1] == code for source in sources):
+            sources.append((sheet, code, "Todos", PENDING, "Não está nos dados estruturados", where, today, what))
+    for problem in result.problems:
+        sources.append(("—", "—", "—", PENDING, "CVM", "Leitura das contas", today, problem))
+    result.inputs["Fontes"] = _source_cells(sources)
+    return result
+
+
+def latest_quarter(company: Company, last_year: int = LAST_YEAR) -> date:
+    """Data do ITR mais recente depois do último exercício completo."""
+    shares = read_share_count(download("ITR", last_year + 1), company.cnpj)
+    return date.fromisoformat(shares["DT_REFER"].max())
+
+
+def accumulated(company: Company, end: date) -> dict[str, float]:
+    """Receita, EBITDA, lucros, caixa operacional e capex acumulados no ano até `end`."""
+    data = read_statements(download("ITR", end.year), company.cnpj)
+    income = classify("DRE", _accounts(data, "DRE", end.isoformat())[0])[0]
+    table = _accounts(data, "DFC", end.isoformat())[0]
+    cash, totals = classify("DFC", table)[0], table.set_index("code")["value"]
+
+    def amount(lines: dict[str, Line], *codes: str) -> float:
+        return sum(lines[code].value for code in codes if code in lines)
+
+    ebit = amount(income, "RL", "CPV", "DV", "DGA", "PERD", "OROD")
+    before_tax = ebit + amount(income, "EQP", "RF", "DF")
+    return {
+        "receita líquida": amount(income, "RL"),
+        "EBITDA": ebit + amount(cash, "DDA"),
+        "lucro líquido": before_tax + amount(income, "IRC", "IRD", "LLDESC"),
+        "lucro líquido (controladores)": amount(income, "LLCONT"),
+        "caixa operacional": float(totals["6.01"]),
+        "capex": -amount(cash, "CAPEXI", "CAPEXN"),
+    }
+
+
+def _company_cells(company: Company, last_year: int, reference: date) -> dict:
+    quarter = (reference.month - 1) // 3 + 1
+    return {
+        "C4": company.name,
+        "C5": company.ticker,
+        "C6": company.cnpj,
+        "C7": company.sector,
+        "C8": 4,
+        "C9": f"CVM — DFP {last_year} e ITR {quarter}T{reference:%y} (consolidado)",
+        "C10": last_year,
+        "C11": reference,
+    }
+
+
+def _source_cells(sources: list[tuple]) -> dict:
+    cells = {}
+    for row, source in enumerate(sources, start=SOURCE_ROWS_START):
+        for column, value in zip("BCDEFGHI", source):
+            cells[f"{column}{row}"] = f"{value:%d/%m/%Y}" if isinstance(value, date) else value
+    return cells
+
+
+def open_items(workbook: Workbook) -> tuple[list[str], list[str]]:
+    """Lê da aba Fontes o que está pendente e o que o analista precisa revisar."""
+    pending, review = [], []
+    for row in workbook["Fontes"].iter_rows(min_row=SOURCE_ROWS_START, min_col=2, max_col=9, values_only=True):
+        _, _, period, value, _, where, _, note = row
+        if value == PENDING:
+            pending.append(f"{note} — {where}" if where else str(note))
+        elif note and str(note).startswith(REVIEW):
+            review.append(f"{period}: {str(note).removeprefix(REVIEW + ': ')}")
+    return pending, review

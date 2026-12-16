@@ -6,6 +6,7 @@ from io import BytesIO
 
 import openpyxl
 import pandas as pd
+import requests
 import streamlit as st
 from openpyxl.workbook import Workbook
 
@@ -13,6 +14,7 @@ from src.checagens.checks import MANUAL_CHECKS, Check
 from src.config import MODEL_PATH
 from src.entrada.example_company import build_inputs
 from src.entrada.model_file import find_problem
+from src.entrada.public_company import COMPANIES, LAST_YEAR, fill, latest_quarter, open_items
 from src.excel.writer import Inputs
 from src.interface import football_field, statements
 from src.interface.formatting import markdown, number, per_share, percent, thousands_to_text
@@ -30,7 +32,7 @@ from src.valuation.assumptions import (
 )
 from src.valuation.results import Results, Valuation, apply_inputs, read_results, recalculated_workbook
 
-EXAMPLE, UPLOAD = "Empresa fictícia (exemplo)", "Anexar planilha"
+EXAMPLE, PUBLIC, UPLOAD = "Empresa fictícia (exemplo)", "Companhia aberta (CVM)", "Anexar planilha"
 STATUS_LABELS = {"OK": "✅ OK", "ALERTA": "⚠️ Alerta", "ERRO": "⛔ Erro", "PENDENTE": "🕓 Pendente"}
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
@@ -42,6 +44,13 @@ state = st.session_state
 @st.cache_data(show_spinner=False)
 def example_file() -> bytes:
     return apply_inputs(MODEL_PATH.read_bytes(), build_inputs())
+
+
+@st.cache_data(show_spinner="Lendo os dados da CVM…", max_entries=5)
+def public_file(name: str) -> bytes:
+    company = COMPANIES[name]
+    filled = fill(company, LAST_YEAR, latest_quarter(company), date.today())
+    return apply_inputs(MODEL_PATH.read_bytes(), filled.inputs)
 
 
 @st.cache_data(show_spinner=False, max_entries=5)
@@ -79,10 +88,17 @@ def sidebar() -> bool:
     with st.sidebar:
         st.title("Valuedge")
         st.caption("Copiloto do analista de Investment Banking")
-        choice = st.radio("Com qual empresa trabalhar?", [EXAMPLE, UPLOAD])
+        choice = st.radio("Com qual empresa trabalhar?", [EXAMPLE, PUBLIC, UPLOAD])
         ready = True
         if choice == EXAMPLE:
             use_file("example", example_file())
+        elif choice == PUBLIC:
+            name = st.selectbox("Companhia", list(COMPANIES))
+            try:
+                use_file(f"cvm:{name}", public_file(name))
+            except (requests.RequestException, ValueError, KeyError) as error:
+                st.error(f"Não consegui ler os dados da CVM. {error}")
+                ready = False
         else:
             file = st.file_uploader("Planilha no formato do modelo (.xlsx)", type="xlsx")
             ready = file is not None
@@ -326,8 +342,11 @@ def statements_tab(book: Workbook, inputs_book: Workbook) -> None:
     )
     hide_empty = st.toggle("Esconder linhas sem valor", value=True)
     data = statements.statement(book, inputs_book, statements.SHEETS[choice], hide_empty)
-    config = {name: st.column_config.TextColumn(alignment="right") for name in data.columns[1:]}
-    config["R$ mil"] = st.column_config.TextColumn(width="large")
+    # Largura fixa: numa coluna estreita, o começo de um número grande some.
+    config = {
+        name: st.column_config.TextColumn(alignment="right", width=115) for name in data.columns[1:]
+    }
+    config["R$ mil"] = st.column_config.TextColumn(width=330)
     st.dataframe(
         data, hide_index=True, width="stretch", height=35 * (len(data) + 1) + 3, column_config=config
     )
@@ -368,6 +387,15 @@ def checks_tab(results: Results, inputs_book: Workbook) -> None:
         if key not in state:
             state[key] = inputs_book["Checagens"][MANUAL_CHECKS[number]].value == 0
         st.checkbox(label, key=key, on_change=confirm, args=(number,))
+
+    pending, review = open_items(inputs_book)
+    if pending:
+        st.subheader("Dados pendentes", anchor=False)
+        st.caption("O programa não encontrou estes dados e não os inventou. Preencha na planilha.")
+        st.markdown("\n".join(f"- {markdown(item)}" for item in pending))
+    if review:
+        st.subheader("Classificações para revisar", anchor=False)
+        st.markdown("\n".join(f"- {markdown(item)}" for item in review))
 
 
 # ---------- Página ----------
