@@ -16,6 +16,8 @@
 - [ ] Anexar Excel desorganizado ou PDF, com revisão da classificação das contas pelo analista.
 - [ ] Editar comparáveis, transações e dados da empresa no painel (hoje, só no Excel).
 - [ ] Registrar em LogPremissas a troca do critério de IFRS 16 e do método do valor terminal.
+- [ ] Layout em janela estreita: os números do topo ficam cortados e os rótulos do football field se sobrepõem.
+- [ ] Esconder o aviso em inglês do Streamlit que aparece ao abrir.
 - [ ] Gerar a estrutura do pitchbook.
 
 ## Decisões de finanças para o Nicholas
