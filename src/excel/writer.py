@@ -5,7 +5,7 @@ from pathlib import Path
 
 import openpyxl
 
-CellValue = str | int | float | date
+CellValue = str | int | float | date | None  # None apaga a entrada
 Inputs = dict[str, dict[str, CellValue]]
 
 

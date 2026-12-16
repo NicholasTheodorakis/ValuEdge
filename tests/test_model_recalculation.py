@@ -9,7 +9,7 @@ from openpyxl.workbook import Workbook
 from src.config import MODEL_PATH
 from src.excel.recalculate import recalculate
 from src.excel.writer import write_inputs
-from tests.fictitious_company import build_inputs
+from src.entrada.example_company import build_inputs
 
 
 def _recalculated(inputs: dict, folder: Path) -> Workbook:

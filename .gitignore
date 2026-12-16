@@ -12,6 +12,12 @@ referencias/
 
 # Configuração local do Claude Code
 .claude/settings.local.json
+.claude/launch.json
+
+# Arquivos temporários do Python
+.venv/
+__pycache__/
+.pytest_cache/
 
 # Arquivos temporários do Excel aberto
 ~$*

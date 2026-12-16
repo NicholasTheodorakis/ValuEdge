@@ -2,8 +2,16 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
-## 16/12/2026 — Modelo v1.1
+## 16/12/2026 — Primeira versão do painel
 
+- **Decisão do Nicholas:** o produto é um painel onde se faz tudo; o Excel é o resultado que se baixa no fim. A tela passou à frente da leitura da CVM.
+- **Os cálculos continuam no Excel.** O painel grava as premissas na planilha, recalcula pelo LibreOffice e mostra o resultado. Nenhuma conta de valuation é refeita no painel.
+- **Valuation bloqueado** quando há ERRO nas checagens, faltam premissas no cenário ativo ou falta o número de ações.
+- **Premissas mudadas no painel** vão para LogPremissas com data, valor, justificativa e fonte. Sem justificativa, o registro fica PENDENTE.
+- **Planilha anexada** só é aceita se todas as fórmulas forem iguais às do modelo em uso. Outros formatos são recusados com explicação.
+- O painel só responde no próprio computador e não envia estatísticas de uso.
+
+## 16/12/2026 — Modelo v1.1
 - **Data-base nos cabeçalhos** (`DRE!H4`, `BP!H4`, `DFC!H4`): a data agora é montada com dia, mês e ano separados, e aparece certa no Excel em qualquer idioma.
 - **Lista de códigos em `Mapeamento!H7:H506`:** passou a usar o intervalo nomeado `CodigosCatalogo` (`Catalogo!B6:B91`) e sobrevive quando o programa salva o arquivo. Se o Catalogo ganhar linhas, o intervalo precisa crescer junto; um teste avisa.
 - Nada mais mudou além do número da versão no LEIAME: nenhum cálculo e nenhum formato.

@@ -7,7 +7,7 @@ import pytest
 
 from src.config import MODEL_PATH
 from src.excel.writer import write_inputs
-from tests.fictitious_company import build_inputs
+from src.entrada.example_company import build_inputs
 
 
 def test_refuses_to_overwrite_formula(tmp_path: Path) -> None:

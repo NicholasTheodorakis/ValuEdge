@@ -1,0 +1,132 @@
+"""O painel funciona do ponto de vista de quem usa."""
+
+from io import BytesIO
+from pathlib import Path
+
+import openpyxl
+import pytest
+from streamlit.testing.v1 import AppTest
+
+from src.config import MODEL_PATH, ROOT
+from src.entrada.example_company import build_inputs
+from src.entrada.model_file import find_problem
+from src.interface.formatting import like_excel, number, percent, thousands_to_text
+from src.valuation.results import apply_inputs
+
+TIMEOUT = 120
+
+
+def _run(data: bytes | None = None) -> AppTest:
+    """Abre o painel; com `data`, usa essa planilha no lugar da empresa fictícia."""
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=TIMEOUT)
+    if data is not None:
+        app.session_state["source"], app.session_state["data"] = "example", data
+        app.session_state["version"] = 1
+    app.run()
+    assert not app.exception
+    return app
+
+
+def _metric(app: AppTest, label: str) -> str:
+    return next(item.value for item in app.metric if item.label == label)
+
+
+def _example(**changes: dict) -> bytes:
+    inputs = build_inputs()
+    for sheet, cells in changes.items():
+        inputs.setdefault(sheet, {}).update(cells)
+    return apply_inputs(MODEL_PATH.read_bytes(), inputs)
+
+
+def test_example_company_and_new_assumption() -> None:
+    app = _run()
+    assert _metric(app, "Valor por ação (DCF)") == "R$ 17,13"
+
+    risk_free = next(item for item in app.number_input if item.label == "Taxa livre de risco (%)")
+    risk_free.set_value(12.0)
+    next(item for item in app.button if item.label == "Calcular").click().run()
+    assert not app.exception
+    assert _metric(app, "Valor por ação (DCF)") == "R$ 14,64"
+    assert any("14,64" in item.value and "17,13" in item.value for item in app.success)
+
+    saved = openpyxl.load_workbook(BytesIO(app.session_state["data"]))
+    assert saved["WACC"]["C6"].value == 0.12
+    assert saved["LogPremissas"]["C7"].value == "Taxa livre de risco"
+    assert saved["LogPremissas"]["G7"].value == "PENDENTE"
+
+
+def test_scenario_switch_recalculates() -> None:
+    app = _run()
+    app.segmented_control(key="scenario").set_value("Otimista").run()
+    assert not app.exception
+    assert _metric(app, "Valor por ação (DCF)") == "R$ 20,59"
+
+
+def test_upload_shows_the_attached_company() -> None:
+    app = _run()
+    app.radio[0].set_value("Anexar planilha").run()
+    assert not app.metric  # sem arquivo, nada é mostrado
+
+    data = _example(Empresa={"C4": "Empresa Anexada S.A.", "C19": 3})
+    app.file_uploader[0].set_value(("empresa.xlsx", data, "application/octet-stream")).run()
+    assert not app.exception
+    assert app.header[0].value == "Empresa Anexada S.A."
+    assert _metric(app, "Valor por ação (DCF)") == "R$ 11,16"
+
+
+def test_manual_confirmation_is_written_to_the_file() -> None:
+    app = _run()
+    app.checkbox[0].check().run()
+    assert not app.exception
+    saved = openpyxl.load_workbook(BytesIO(app.session_state["data"]))
+    assert saved["Checagens"]["D20"].value == 0
+
+
+def test_error_blocks_the_valuation() -> None:
+    app = _run(_example(BP={"G11": 15_000}))
+    assert not app.metric
+    assert any("bloqueado" in item.value for item in app.error)
+    assert any("balanço fecha" in item.value for item in app.markdown)
+
+
+def test_blank_model_opens_without_inventing_a_result() -> None:
+    app = _run(MODEL_PATH.read_bytes())
+    assert not app.metric
+    assert any("Faltam premissas" in item.value for item in app.markdown)
+
+
+def test_accepts_model_and_filled_model() -> None:
+    assert find_problem(MODEL_PATH.read_bytes()) is None
+    assert find_problem(_example()) is None
+
+
+def test_refuses_other_files() -> None:
+    assert "abrir" in find_problem(b"isto nao e uma planilha")
+    other = BytesIO()
+    openpyxl.Workbook().save(other)
+    assert "formato do modelo" in find_problem(other.getvalue())
+
+
+def test_refuses_model_with_changed_formula(tmp_path: Path) -> None:
+    workbook = openpyxl.load_workbook(MODEL_PATH)
+    workbook["DCF"]["C22"] = 999
+    workbook.save(tmp_path / "alterado.xlsx")
+    assert "DCF!C22" in find_problem((tmp_path / "alterado.xlsx").read_bytes())
+
+
+@pytest.mark.parametrize(
+    ("shown", "expected"),
+    [
+        (number(1234567.891, 2), "1.234.567,89"),
+        (number(-0.04, 1), "0,0"),
+        (percent(-0.256), "-25,6%"),
+        (thousands_to_text(210_273), "R$ 210,3 mi"),
+        (thousands_to_text(-39_770), "−R$ 39,8 mi"),
+        (thousands_to_text(2_500_000), "R$ 2,50 bi"),
+        (like_excel(54, '0" d";\\(0" d"\\);"-"'), "54 dias"),
+        (like_excel(4.52, '0.0"x";\\(0.0"x"\\);"-"'), "4,5x"),
+        (like_excel(None, "General"), ""),
+    ],
+)
+def test_brazilian_formatting(shown: str, expected: str) -> None:
+    assert shown == expected

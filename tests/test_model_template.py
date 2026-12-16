@@ -7,7 +7,7 @@ import openpyxl
 
 from src.config import MODEL_PATH
 from src.excel.writer import write_inputs
-from tests.fictitious_company import build_inputs
+from src.entrada.example_company import build_inputs
 
 
 def test_dates_do_not_depend_on_excel_language() -> None:

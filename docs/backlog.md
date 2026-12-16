@@ -8,8 +8,15 @@
 - [ ] Ler a DFP e o ITR de uma companhia aberta nos dados abertos da CVM.
 - [ ] Fazer o de-para das contas da CVM para o Catalogo do modelo.
 - [ ] Registrar a origem de cada número na aba Fontes durante o preenchimento.
-- [ ] Bloquear o valuation enquanto houver ERRO na aba Checagens.
-- [ ] Criar a interface (`app.py`).
+- [x] Bloquear o valuation enquanto houver ERRO na aba Checagens. (16/12/2026)
+- [x] Criar a primeira versão do painel (`app.py`). (16/12/2026)
+
+## Próximas versões do painel
+- [ ] Escolher uma companhia aberta e trazer os dados da CVM.
+- [ ] Anexar Excel desorganizado ou PDF, com revisão da classificação das contas pelo analista.
+- [ ] Editar comparáveis, transações e dados da empresa no painel (hoje, só no Excel).
+- [ ] Registrar em LogPremissas a troca do critério de IFRS 16 e do método do valor terminal.
+- [ ] Gerar a estrutura do pitchbook.
 
 ## Decisões de finanças para o Nicholas
 - [ ] **IFRS 16 no DCF.** No critério pós-IFRS 16, o fluxo projetado não desconta o aluguel nem a renovação dos contratos, mas a dívida inclui só os arrendamentos atuais. Isso tende a inflar o valor de empresas com muitos aluguéis, como varejo. Decidir se o modelo inclui a renovação no capex ou se usa o critério pré-IFRS 16 nesses casos.

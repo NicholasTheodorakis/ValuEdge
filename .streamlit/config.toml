@@ -1,0 +1,17 @@
+# O painel só responde neste computador e não envia estatísticas de uso.
+[server]
+address = "localhost"
+maxUploadSize = 20
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"
+
+[theme]
+base = "light"
+primaryColor = "#14284B"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f6f9"
+textColor = "#191919"

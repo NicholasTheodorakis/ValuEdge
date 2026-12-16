@@ -17,7 +17,7 @@ Em desenvolvimento. MVP previsto para março de 2027.
 | Recalcular o modelo e ler os resultados | Pronto |
 | Ler dados abertos da CVM | A fazer |
 | Padronizar contas | A fazer |
-| Interface | A fazer |
+| Painel: anexar planilha no formato do modelo, mudar premissas, ver resultado e checagens, baixar o Excel | Primeira versão pronta |
 | Estrutura do pitchbook | A fazer |
 
 ## Como os números são conferidos
@@ -31,4 +31,5 @@ Em desenvolvimento. MVP previsto para março de 2027.
 Requisitos: [uv](https://docs.astral.sh/uv/) e [LibreOffice](https://www.libreoffice.org/).
 
 1. Copie `.env.example` para `.env` e preencha `LIBREOFFICE_PATH`.
-2. Rode os testes com `uv run pytest`.
+2. Abra o painel com dois cliques em `Abrir_Valuedge.bat` ou com `uv run streamlit run app.py`.
+3. Rode os testes com `uv run pytest`.
