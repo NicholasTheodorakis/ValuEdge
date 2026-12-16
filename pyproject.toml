@@ -19,4 +19,4 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
-filterwarnings = ["ignore:Data Validation extension:UserWarning"]
+filterwarnings = ["error:Data Validation extension:UserWarning"]

@@ -62,6 +62,10 @@ def test_dcf_matches_independent_calculation(results: Workbook) -> None:
     assert results["Sensibilidade"]["E11"].value == pytest.approx(per_share, rel=1e-9)
 
 
+def test_reference_date_in_headers(results: Workbook) -> None:
+    assert {results[sheet]["H4"].value for sheet in ("DRE", "BP", "DFC")} == {"30/09/2026"}
+
+
 def test_checks_are_clean(results: Workbook) -> None:
     sheet = results["Checagens"]
     status = {sheet[f"B{row}"].value: sheet[f"F{row}"].value for row in range(8, 22)}

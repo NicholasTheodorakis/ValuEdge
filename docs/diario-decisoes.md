@@ -2,6 +2,14 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 16/12/2026 — Modelo v1.1
+
+- **Data-base nos cabeçalhos** (`DRE!H4`, `BP!H4`, `DFC!H4`): a data agora é montada com dia, mês e ano separados, e aparece certa no Excel em qualquer idioma.
+- **Lista de códigos em `Mapeamento!H7:H506`:** passou a usar o intervalo nomeado `CodigosCatalogo` (`Catalogo!B6:B91`) e sobrevive quando o programa salva o arquivo. Se o Catalogo ganhar linhas, o intervalo precisa crescer junto; um teste avisa.
+- Nada mais mudou além do número da versão no LEIAME: nenhum cálculo e nenhum formato.
+- **Conferência:** com a empresa fictícia, 1.778 de 1.778 fórmulas iguais no Excel e no LibreOffice, e o mesmo valor por ação da v1.0 (R$ 17,13).
+- A v1.0 continua na pasta `modelo/`; o programa usa a v1.1.
+
 ## 16/12/2026 — Sessão 1
 
 ### Ambiente

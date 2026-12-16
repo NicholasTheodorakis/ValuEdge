@@ -102,7 +102,9 @@ A validação do programa é feita por tentativa e erro: comparar o que ele gera
   - a **entregue**, escrita com `openpyxl` (o Excel recalcula ao abrir);
   - a **de leitura**, recalculada pelo LibreOffice headless, só para o programa ler resultados (checagens e pitchbook).
   - Nunca entregar ao usuário a cópia regravada pelo LibreOffice.
-- **Achado em 4/12/2026:** ao salvar, o `openpyxl` apaga a lista suspensa de códigos em `Mapeamento!H7:H506`, porque o Excel a guarda num formato de extensão que a biblioteca não lê. Corrigir na **v1.1** com um intervalo nomeado e testar que a lista sobrevive a um ciclo de salvar e abrir.
+- **Cuidados ao mudar o modelo** (defeitos corrigidos na v1.1, com testes):
+  - Lista suspensa que busca dados em outra aba usa **intervalo nomeado** (ex.: `CodigosCatalogo`). Com referência direta, o `openpyxl` apaga a lista ao salvar.
+  - Data dentro de fórmula não usa `TEXT(...;"dd/mm/yyyy")`, que só funciona no Excel em inglês. Montar com `DAY`, `MONTH` e `YEAR`.
 - **Mudou o modelo, muda a versão** (v1.1, v1.2…), com registro no diário de decisões.
 
 ## Convenções de código

@@ -1,8 +1,8 @@
 # Backlog
 
-## Modelo v1.1
-- [ ] **Cabeçalho da data-base.** No Excel em português, `DRE!H4`, `BP!H4` e `DFC!H4` mostram "30/09/yyyy" em vez de "30/09/2026". O formato de data dentro da fórmula só funciona no Excel em inglês. Não afeta os cálculos. (achado em 16/12/2026)
-- [ ] **Lista suspensa da aba Mapeamento.** `Mapeamento!H7:H506` perde a lista de códigos quando o programa salva o arquivo. Usar um intervalo nomeado e testar um ciclo de salvar e abrir. (achado em 4/12/2026)
+## Modelo v1.1 (concluído em 16/12/2026)
+- [x] **Cabeçalho da data-base.** No Excel em português, `DRE!H4`, `BP!H4` e `DFC!H4` mostravam "30/09/yyyy" em vez de "30/09/2026".
+- [x] **Lista suspensa da aba Mapeamento.** `Mapeamento!H7:H506` perdia a lista de códigos quando o programa salvava o arquivo.
 
 ## Próximas etapas
 - [ ] Ler a DFP e o ITR de uma companhia aberta nos dados abertos da CVM.
