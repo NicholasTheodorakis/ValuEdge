@@ -4,6 +4,22 @@
 - [x] **Cabeçalho da data-base.** No Excel em português, `DRE!H4`, `BP!H4` e `DFC!H4` mostravam "30/09/yyyy" em vez de "30/09/2026".
 - [x] **Lista suspensa da aba Mapeamento.** `Mapeamento!H7:H506` perdia a lista de códigos quando o programa salvava o arquivo.
 
+## Modelo v1.7 (Fase 1, parte A, concluída em 22/12/2026)
+- [x] EV/EBITDA "n.s." com EBITDA zero ou negativo em Comps e Transacoes.
+- [x] Checagens 18 (centro da sensibilidade), 19 (valor terminal acima de 75%) e 20 (balanço preenchido).
+- [x] Campos "Balanço disponível" e "DFC disponível", com o status SEM DADOS.
+
+## Fase 1, parte B (próxima versão do modelo, depois do ok do Nicholas)
+- [ ] Aba Empresa: tipo de empresa, regime tributário, prêmio de risco específico e desconto de liquidez.
+- [ ] Comps: EV/EBIT, P/VP, dividend yield e EV/EBITDA de meio de ciclo.
+- [ ] Empresa fechada: equity value total no lugar do valor por ação, sem cotação.
+- [ ] Premissas: anos usados na média histórica (1 a 5).
+
+## Informação incompleta
+- [ ] Aviso "informação reduzida" no Excel, no painel e no pitchbook quando faltar documento.
+- [ ] Reconstruir o capital de giro sem balanço (DRE − caixa, ou prazos médios da ficha). Hoje, o painel pede os saldos.
+- [ ] Marcar no painel se a empresa tem balanço e DFC (hoje, só no Excel). Entra com a ficha de critérios.
+
 ## Próximas etapas
 - [x] Ler a DFP e o ITR de uma companhia aberta nos dados abertos da CVM. (WEG, 16/12/2026)
 - [x] Fazer o de-para das contas da CVM para o Catalogo do modelo. (WEG, 16/12/2026)

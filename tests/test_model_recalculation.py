@@ -3,20 +3,12 @@
 from datetime import date
 from pathlib import Path
 
-import openpyxl
 import pytest
 from openpyxl.workbook import Workbook
 
-from src.config import MODEL_PATH
-from src.excel.recalculate import recalculate
-from src.excel.writer import write_inputs
 from src.entrada.example_company import build_inputs
 from src.valuation.results import read_results
-
-
-def _recalculated(inputs: dict, folder: Path) -> Workbook:
-    filled = write_inputs(MODEL_PATH, folder / "ficticia.xlsx", inputs)
-    return openpyxl.load_workbook(recalculate(filled, folder / "leitura"), data_only=True)
+from tests.helpers import recalculated as _recalculated
 
 
 @pytest.fixture(scope="module")
@@ -149,9 +141,9 @@ def test_reference_date_in_headers(results: Workbook) -> None:
 
 def test_checks_are_clean(results: Workbook) -> None:
     sheet = results["Checagens"]
-    status = {sheet[f"B{row}"].value: sheet[f"F{row}"].value for row in range(8, 25)}
+    status = {sheet[f"B{row}"].value: sheet[f"F{row}"].value for row in range(8, 28)}
     # As checagens 16 e 17 são confirmações manuais do analista.
-    assert status == {n: "OK" for n in range(1, 16)} | {16: "PENDENTE", 17: "PENDENTE"}
+    assert status == {n: "OK" for n in range(1, 21)} | {16: "PENDENTE", 17: "PENDENTE"}
 
 
 def test_no_formula_errors(results: Workbook) -> None:

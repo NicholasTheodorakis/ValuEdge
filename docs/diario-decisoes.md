@@ -2,6 +2,27 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 22/12/2026 — Modelo v1.7: correções e checagens (Fase 1, parte A)
+
+- **Versão:** o pedido era criar a v1.1 a partir da v1.0, mas a v1.1 já existia e o modelo estava na v1.6. Partir da v1.0 apagaria as decisões da v1.2 à v1.6. A mudança foi feita da v1.6 para a v1.7, por script (`modelo/scripts/criar_v1_7.py`); as versões antigas não foram alteradas.
+- **Já estavam prontos:** Gordon descontado no meio do ano 5 (v1.2) e lista suspensa do Mapeamento apontando para `Catalogo!$B$6:$B$91` (v1.1, pelo intervalo nomeado `CodigosCatalogo`).
+- **EV/EBITDA "n.s."** com EBITDA zero ou negativo, em Comps e Transacoes. O "n.s." não entra na mediana nem nos quartis. Sem EBITDA digitado, a célula continua vazia.
+- **Checagem 18:** o centro de cada tabela de sensibilidade é igual ao DCF, cada uma no seu método (Gordon e múltiplo). Diferença acima de R$ 0,01 por ação é ERRO.
+- **Checagem 19:** alerta com o valor terminal acima de 75% do EV. A checagem 9, de 85%, continua; acima de 85% as duas acendem.
+- **Documentos disponíveis:** campos `Empresa!C35` (balanço) e `Empresa!C36` (DFC). Sem balanço, as checagens 1, 2, 3, 5 e 20 mostram SEM DADOS; sem DFC, só a 2.
+- **Checagem 20:** balanço preenchido no último exercício e na data-base, as duas colunas que o valuation usa. Vazio é PENDENTE e bloqueia o resultado no painel.
+- **Sem balanço, o painel pede caixa, dívida e capital de giro** antes de mostrar o valuation. Sem isso, a planilha trataria os três como zero.
+- **Regressão com a empresa fictícia:** da v1.6 para a v1.7 nenhum número muda (R$ 18,21). Na v1.0, a correção do Gordon sozinha dá:
+
+| | v1.0 | v1.0 com a correção | Diferença |
+|---|---|---|---|
+| Valor presente do valor terminal (R$ mil) | 124.764 | 134.823 | +10.060 (+8,1%) |
+| EV (R$ mil) | 210.273 | 220.333 | +10.060 (+4,8%) |
+| Valor por ação | R$ 17,13 | R$ 18,13 | +R$ 1,01 (+5,9%), antes de arredondar |
+
+- **Conferência:** 1.829 de 1.829 fórmulas iguais no Excel e no LibreOffice, nenhum erro de fórmula, e o formato das 17.417 células existentes não mudou.
+- Planilhas preenchidas na v1.6 precisam ser copiadas para a v1.7; o painel recusa a versão antiga e explica.
+
 ## 16/12/2026 — Cenário base da WEG e modelo v1.6
 
 - **Cenário base aprovado pelo Nicholas:** receita +1% / 8% / 8% / 7,5% / 7%; margem EBITDA de 22%; D&A de 2,6% a 3%; capex de 7,5% a 4,5%; capital de giro na média de 2023 a 2025; novos arrendamentos de 0,6% (estimativa). Otimista e pessimista continuam vazios.

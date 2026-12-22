@@ -4,15 +4,24 @@ from dataclasses import dataclass
 
 from openpyxl.workbook import Workbook
 
-CHECK_ROWS = range(8, 25)
+CHECK_ROWS = range(8, 28)
 # Sem estes dados o valuation não é calculado, mesmo que a planilha mostre um número.
 REQUIRED_CHECKS = {
     7: "Faltam premissas no cenário ativo. Preencha na aba Premissas.",
     13: "Falta preencher o WACC, o valor terminal ou o número de ações (abas WACC, DCF e Empresa).",
     14: "Falta a data-base na aba Empresa (célula C11).",
+    20: (
+        "O balanço está vazio no último exercício ou na data-base (aba BP). "
+        "Se a empresa não tiver balanço, digite 0 em Empresa!C35."
+    ),
 }
 # Confirmações manuais do analista: número da checagem -> célula onde se digita 0.
 MANUAL_CHECKS = {16: "D23", 17: "D24"}
+NO_DATA = "SEM DADOS"  # a empresa não tem o documento: a checagem não se aplica
+# Sem balanço, estes saldos da aba BP precisam ser digitados; vazios, a planilha os trataria como zero.
+CASH_CELLS = ("H8", "H9", "H18")
+DEBT_CELLS = ("H32", "H33", "H44", "H45")
+WORKING_CAPITAL_CELLS = ("G10", "G11", "G30")
 
 
 @dataclass(frozen=True)
@@ -42,7 +51,7 @@ def blocking_reasons(checks: list[Check]) -> list[str]:
     reasons = [
         f"{check.name}. {check.action}".strip()
         for check in checks
-        if check.status not in ("OK", "ALERTA", "PENDENTE")
+        if check.status not in ("OK", "ALERTA", "PENDENTE", NO_DATA)
     ]
     reasons += [
         REQUIRED_CHECKS[check.number]
@@ -50,3 +59,20 @@ def blocking_reasons(checks: list[Check]) -> list[str]:
         if check.number in REQUIRED_CHECKS and check.status == "PENDENTE"
     ]
     return reasons
+
+
+def missing_without_balance(workbook: Workbook) -> list[str]:
+    """Sem balanço, o que ainda falta digitar para o valuation não usar zero no lugar do dado."""
+    if workbook["Empresa"]["C35"].value != 0:
+        return []
+    sheet = workbook["BP"]
+    needed = {
+        "o caixa na data-base (BP, coluna H)": CASH_CELLS,
+        "a dívida na data-base (BP, coluna H)": DEBT_CELLS,
+        "o capital de giro do último exercício (BP, coluna G)": WORKING_CAPITAL_CELLS,
+    }
+    return [
+        f"Empresa sem balanço: falta digitar {name}. Se for zero, digite 0."
+        for name, cells in needed.items()
+        if all(sheet[cell].value is None for cell in cells)
+    ]

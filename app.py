@@ -10,7 +10,7 @@ import requests
 import streamlit as st
 from openpyxl.workbook import Workbook
 
-from src.checagens.checks import MANUAL_CHECKS, Check
+from src.checagens.checks import MANUAL_CHECKS, NO_DATA, Check
 from src.config import MODEL_PATH
 from src.entrada.example_company import build_inputs
 from src.entrada.model_file import find_problem
@@ -34,7 +34,13 @@ from src.valuation.assumptions import (
 from src.valuation.results import Results, Valuation, apply_inputs, read_results, recalculated_workbook
 
 EXAMPLE, PUBLIC, UPLOAD = "Empresa fictícia (exemplo)", "Companhia aberta (CVM)", "Anexar planilha"
-STATUS_LABELS = {"OK": "✅ OK", "ALERTA": "⚠️ Alerta", "ERRO": "⛔ Erro", "PENDENTE": "🕓 Pendente"}
+STATUS_LABELS = {
+    "OK": "✅ OK",
+    "ALERTA": "⚠️ Alerta",
+    "ERRO": "⛔ Erro",
+    "PENDENTE": "🕓 Pendente",
+    NO_DATA: "➖ Sem dados",
+}
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 state = st.session_state
@@ -364,6 +370,8 @@ def confirm(number: int) -> None:
 def action_text(check: Check) -> str:
     if check.status == "OK":
         return ""
+    if check.status == NO_DATA:
+        return "Não se aplica: a empresa não tem o documento."
     if check.number in MANUAL_CHECKS:
         return "Marque abaixo depois de conferir."
     return check.action
@@ -424,7 +432,7 @@ def main() -> None:
     results = read_results(book)
     header(book, results)
 
-    problems = sum(check.status not in ("OK", "PENDENTE") for check in results.checks)
+    problems = sum(check.status not in ("OK", "PENDENTE", NO_DATA) for check in results.checks)
     result, assumptions, data, checks = st.tabs(
         ["Resultado", "Premissas", "Demonstrações", f"Checagens ({problems})" if problems else "Checagens"]
     )

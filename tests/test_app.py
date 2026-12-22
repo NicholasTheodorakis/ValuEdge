@@ -101,6 +101,16 @@ def test_error_blocks_the_valuation() -> None:
     assert any("balanço fecha" in item.value for item in app.markdown)
 
 
+def test_missing_document_is_shown_without_blocking() -> None:
+    app = _run(_example(Empresa={"C36": 0}))  # empresa sem DFC
+    assert _metric(app, "Valor por ação (DCF)") == "R$ 18,21"
+    checks = next(item.value for item in app.dataframe if "Checagem" in item.value.columns)
+    row = checks[checks["Checagem"] == "Caixa final da DFC = caixa do balanço"].iloc[0]
+    assert row["Status"] == "➖ Sem dados"
+    assert "não tem o documento" in row["O que fazer"]
+    assert "Checagens" in [tab.label for tab in app.tabs]  # sem contar como problema
+
+
 def test_blank_model_opens_without_inventing_a_result() -> None:
     app = _run(MODEL_PATH.read_bytes())
     assert not app.metric

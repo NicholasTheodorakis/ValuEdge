@@ -8,7 +8,7 @@ from pathlib import Path
 import openpyxl
 from openpyxl.workbook import Workbook
 
-from src.checagens.checks import Check, blocking_reasons, read_checks
+from src.checagens.checks import Check, blocking_reasons, missing_without_balance, read_checks
 from src.excel.recalculate import recalculate
 from src.excel.writer import Inputs, write_inputs
 
@@ -70,7 +70,7 @@ def _number(value: object) -> float | None:
 def read_results(workbook: Workbook) -> Results:
     """Lê as checagens e, se nada bloquear, o valuation."""
     checks = read_checks(workbook)
-    blocked_by = blocking_reasons(checks)
+    blocked_by = blocking_reasons(checks) + missing_without_balance(workbook)
     if _number(workbook["Empresa"]["C16"].value) == 0:
         blocked_by.append("O número de ações na aba Empresa (célula C16) não pode ser zero.")
     valuation = None if blocked_by else _read_valuation(workbook)
