@@ -10,10 +10,21 @@
 - [x] Campos "Balanço disponível" e "DFC disponível", com o status SEM DADOS.
 
 ## Fase 1, parte B (próxima versão do modelo, depois do ok do Nicholas)
-- [ ] Aba Empresa: tipo de empresa, regime tributário, prêmio de risco específico e desconto de liquidez.
+- [ ] Aba Empresa: tipo de empresa, regime tributário e desconto de liquidez.
+- [ ] Prêmio de risco específico: usar o `WACC!C13`, que já existe e já entra no custo do capital próprio. Não criar campo novo.
 - [ ] Comps: EV/EBIT, P/VP, dividend yield e EV/EBITDA de meio de ciclo.
 - [ ] Empresa fechada: equity value total no lugar do valor por ação, sem cotação.
 - [ ] Premissas: anos usados na média histórica (1 a 5).
+
+## Fase 4 (premissas e DCF)
+- [ ] Gerador de premissas por convergência (valor inicial, valor final e ano em que começa).
+- [ ] Checagem "reinvestimento implícito na perpetuidade" (1 − FCFF ÷ NOPAT contra g ÷ ROIC).
+- [ ] Valor terminal pela fórmula de value driver, com o ROIC na perpetuidade como premissa.
+- [ ] Horizonte de 5 ou 10 anos, com campo na aba Empresa.
+- [ ] Alerta de necessidade de capital por cenário (caixa + FCFF acumulado).
+
+## Fase 5
+- [ ] Coluna "Como é calculado" em DRE, BP, DFC, Projecao, WACC e DCF.
 
 ## Informação incompleta
 - [ ] Aviso "informação reduzida" no Excel, no painel e no pitchbook quando faltar documento.

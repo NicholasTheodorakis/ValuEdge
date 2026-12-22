@@ -2,6 +2,11 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 22/12/2026 — Prêmio de risco específico fica no WACC!C13
+
+- **Decisão do Nicholas:** a Parte B não cria campo novo para o prêmio de risco específico. Vale o `WACC!C13` ("Prêmio adicional — tamanho ou risco específico"), que já soma no custo do capital próprio (`WACC!C14`) e já pode ser mudado no painel, com registro em LogPremissas.
+- **Regra nova do modelo:** nenhuma função volátil ou recente. A v1.7 já cumpre.
+
 ## 22/12/2026 — Modelo v1.7: correções e checagens (Fase 1, parte A)
 
 - **Versão:** o pedido era criar a v1.1 a partir da v1.0, mas a v1.1 já existia e o modelo estava na v1.6. Partir da v1.0 apagaria as decisões da v1.2 à v1.6. A mudança foi feita da v1.6 para a v1.7, por script (`modelo/scripts/criar_v1_7.py`); as versões antigas não foram alteradas.
