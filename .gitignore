@@ -1,6 +1,9 @@
 # Chaves e caminhos deste computador
 .env
 
+# Arquivos de empresas reais (CONFIDENCIAL: nunca vão para o GitHub)
+clientes/
+
 # Downloads da CVM e cache
 dados/
 
