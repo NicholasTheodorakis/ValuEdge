@@ -141,9 +141,9 @@ def test_reference_date_in_headers(results: Workbook) -> None:
 
 def test_checks_are_clean(results: Workbook) -> None:
     sheet = results["Checagens"]
-    status = {sheet[f"B{row}"].value: sheet[f"F{row}"].value for row in range(8, 28)}
+    status = {sheet[f"B{row}"].value: sheet[f"F{row}"].value for row in range(8, 29)}
     # As checagens 16 e 17 são confirmações manuais do analista.
-    assert status == {n: "OK" for n in range(1, 21)} | {16: "PENDENTE", 17: "PENDENTE"}
+    assert status == {n: "OK" for n in range(1, 22)} | {16: "PENDENTE", 17: "PENDENTE"}
 
 
 def test_no_formula_errors(results: Workbook) -> None:

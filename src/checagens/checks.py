@@ -4,16 +4,20 @@ from dataclasses import dataclass
 
 from openpyxl.workbook import Workbook
 
-CHECK_ROWS = range(8, 28)
+CHECK_ROWS = range(8, 29)
 # Sem estes dados o valuation não é calculado, mesmo que a planilha mostre um número.
 REQUIRED_CHECKS = {
     7: "Faltam premissas no cenário ativo. Preencha na aba Premissas.",
-    13: "Falta preencher o WACC, o valor terminal ou o número de ações (abas WACC, DCF e Empresa).",
+    13: (
+        "Falta preencher o WACC, o valor terminal ou, na companhia aberta, o número de ações "
+        "(abas WACC, DCF e Empresa)."
+    ),
     14: "Falta a data-base na aba Empresa (célula C11).",
     20: (
         "O balanço está vazio no último exercício ou na data-base (aba BP). "
         "Se a empresa não tiver balanço, digite 0 em Empresa!C35."
     ),
+    21: "Falta o tipo de empresa, o regime tributário ou o desconto de liquidez (Empresa!C39:C42).",
 }
 # Confirmações manuais do analista: número da checagem -> célula onde se digita 0.
 MANUAL_CHECKS = {16: "D23", 17: "D24"}

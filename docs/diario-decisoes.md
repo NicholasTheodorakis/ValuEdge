@@ -2,6 +2,22 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 22/12/2026 — Modelo v1.8: empresa fechada e múltiplos novos (Fase 1, parte B)
+
+- **Versão:** v1.8 a partir da v1.7, por script (`modelo/scripts/criar_v1_8.py`). O pedido chamava de v1.1. Nenhuma célula mudou de lugar.
+- **Campos novos na aba Empresa:** tipo de empresa (`C39`), regime tributário (`C40`), desconto de liquidez (`C41`) e "aplicar o desconto às transações precedentes" (`C42`). O prêmio de risco específico continua no `WACC!C13`.
+- **Desconto de liquidez** (padrão 0%) reduz o equity value do DCF, da sensibilidade e dos comparáveis. As transações ficam fora por padrão, porque o preço pago por empresa fechada já reflete a baixa liquidez; o campo `C42` liga. **Valor sugerido a confirmar com o Nicholas.**
+- **Empresa fechada:** DCF, sensibilidade, comparáveis, transações, football field e painel mostram o equity value total em R$ mil. Somem preço, upside, valor de mercado e a barra de 52 semanas, mesmo que tenha ficado algum valor digitado. O número de ações deixa de ser exigido.
+- **Regime tributário:** o modelo registra o regime e não muda o cálculo sozinho. No Presumido e no Simples, a checagem 21 dá ALERTA: o imposto vem da receita e os juros não o reduzem, então a alíquota (`Empresa!C13`) e o benefício fiscal da dívida no WACC precisam de revisão. Sem tipo, regime ou desconto preenchido, a checagem fica PENDENTE e bloqueia o resultado.
+- **Comps:** EV/EBIT, P/VP, dividend yield e EV/EBITDA de meio de ciclo, com quartis e mediana. Denominador zero ou negativo dá "n.s.".
+  - Meio de ciclo: os anos são escolhidos com 1 ou 0 em `X5:AB5`. Se faltar o EBITDA de um ano escolhido, a média fica vazia, em vez de usar menos anos sem avisar.
+  - Os múltiplos novos ainda não geram valor implícito nem barra no football field (backlog).
+- **Premissas:** "Anos usados na média histórica" em `C4`, de 1 a 5, padrão 3. O crescimento tem no máximo 4 valores, porque o primeiro ano não tem ano anterior.
+- **Gráfico do football field:** o título acompanha o tipo de empresa. O eixo deixou de mostrar "R$", porque a unidade (R$ ou R$ mil) já está no título.
+- **Recálculo:** o programa passou a recalcular vários arquivos abrindo o LibreOffice uma vez só. Fica mais rápido e usa menos disco e memória; vai servir para os três cenários.
+- **Conferência:** com a empresa fictícia, nenhum número muda da v1.7 para a v1.8 (R$ 18,21). 1.939 de 1.939 fórmulas iguais no Excel e no LibreOffice, na aberta e na fechada, sem erro de fórmula. Nenhuma função volátil ou recente.
+- Planilhas preenchidas na v1.7 precisam ser copiadas para a v1.8.
+
 ## 22/12/2026 — Prêmio de risco específico fica no WACC!C13
 
 - **Decisão do Nicholas:** a Parte B não cria campo novo para o prêmio de risco específico. Vale o `WACC!C13` ("Prêmio adicional — tamanho ou risco específico"), que já soma no custo do capital próprio (`WACC!C14`) e já pode ser mudado no painel, com registro em LogPremissas.

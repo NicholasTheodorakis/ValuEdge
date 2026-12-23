@@ -3,7 +3,7 @@
 import pandas as pd
 from openpyxl.workbook import Workbook
 
-from src.interface.formatting import like_excel, number, per_share, percent
+from src.interface.formatting import like_excel, number, percent, shown_value
 
 SHEETS = {
     "DRE": "DRE",
@@ -40,12 +40,14 @@ def statement(values: Workbook, formulas: Workbook, sheet_name: str, hide_empty:
     return pd.DataFrame(rows, columns=["R$ mil", *headers])
 
 
-def sensitivity(values: Workbook) -> pd.DataFrame:
-    """Valor por ação: WACC nas linhas, crescimento na perpetuidade nas colunas."""
+def sensitivity(values: Workbook, closed: bool) -> pd.DataFrame:
+    """Valor por ação (ou equity value total, na empresa fechada): WACC nas linhas, crescimento na perpetuidade nas colunas."""
     sheet = values["Sensibilidade"]
     columns = [f"g {number(sheet[f'{column}8'].value * 100, 1)}%" for column in "CDEFG"]
     data = {"WACC": [percent(sheet[f"B{row}"].value, 2) for row in range(9, 14)]}
     for column, name in zip("CDEFG", columns):
         cells = [sheet[f"{column}{row}"].value for row in range(9, 14)]
-        data[name] = [per_share(c) if isinstance(c, (int, float)) else "n.s." for c in cells]
+        data[name] = [
+            shown_value(c, closed) if isinstance(c, (int, float)) else "n.s." for c in cells
+        ]
     return pd.DataFrame(data)

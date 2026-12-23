@@ -24,7 +24,8 @@ class FootballBar:
 class Valuation:
     """Resultado do DCF no cenário ativo. Valores em R$ mil, exceto por ação."""
 
-    per_share: float
+    closed: bool  # empresa fechada: sem valor por ação e sem cotação
+    shown_value: float  # R$ por ação na aberta; equity value total em R$ mil na fechada
     price: float | None
     upside: float | None
     enterprise_value: float
@@ -32,11 +33,18 @@ class Valuation:
     minorities: float
     associates: float
     other_adjustments: float
+    liquidity_discount: float  # fração do equity value
+    equity_before_discount: float
     equity_value: float
     wacc: float
     terminal_share: float | None
     implied_multiple: float | None
     football_field: tuple[FootballBar, ...]
+
+
+def is_closed(workbook: Workbook) -> bool:
+    """Empresa fechada (2) ou companhia aberta (1), conforme a aba Empresa."""
+    return workbook["Empresa"]["C39"].value == 2
 
 
 @dataclass(frozen=True)
@@ -71,7 +79,7 @@ def read_results(workbook: Workbook) -> Results:
     """Lê as checagens e, se nada bloquear, o valuation."""
     checks = read_checks(workbook)
     blocked_by = blocking_reasons(checks) + missing_without_balance(workbook)
-    if _number(workbook["Empresa"]["C16"].value) == 0:
+    if not is_closed(workbook) and _number(workbook["Empresa"]["C16"].value) == 0:
         blocked_by.append("O número de ações na aba Empresa (célula C16) não pode ser zero.")
     valuation = None if blocked_by else _read_valuation(workbook)
     return Results(checks, blocked_by, valuation)
@@ -86,13 +94,15 @@ def _read_valuation(workbook: Workbook) -> Valuation:
     bars = [
         FootballBar(field[f"B{row}"].value, low, high)
         for row in range(6, 12)
-        if (low := _number(field[f"C{row}"].value)) is not None
+        if field[f"B{row}"].value  # na empresa fechada, a linha da cotação fica sem nome
+        and (low := _number(field[f"C{row}"].value)) is not None
         and (high := _number(field[f"D{row}"].value)) is not None
         and high > low
     ]
     price = _number(dcf["C36"].value) or None
     return Valuation(
-        per_share=amount("C35"),
+        closed=is_closed(workbook),
+        shown_value=amount("C35"),
         price=price,
         upside=_number(dcf["C37"].value) if price else None,
         enterprise_value=amount("C23"),
@@ -100,6 +110,8 @@ def _read_valuation(workbook: Workbook) -> Valuation:
         minorities=amount("C26"),
         associates=amount("C27"),
         other_adjustments=amount("C28"),
+        liquidity_discount=_number(workbook["Empresa"]["C41"].value) or 0.0,
+        equity_before_discount=amount("C31"),
         equity_value=amount("C32"),
         wacc=amount("C9"),
         terminal_share=_number(dcf["C21"].value),

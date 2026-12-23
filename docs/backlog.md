@@ -9,12 +9,19 @@
 - [x] Checagens 18 (centro da sensibilidade), 19 (valor terminal acima de 75%) e 20 (balanço preenchido).
 - [x] Campos "Balanço disponível" e "DFC disponível", com o status SEM DADOS.
 
-## Fase 1, parte B (próxima versão do modelo, depois do ok do Nicholas)
-- [ ] Aba Empresa: tipo de empresa, regime tributário e desconto de liquidez.
-- [ ] Prêmio de risco específico: usar o `WACC!C13`, que já existe e já entra no custo do capital próprio. Não criar campo novo.
-- [ ] Comps: EV/EBIT, P/VP, dividend yield e EV/EBITDA de meio de ciclo.
-- [ ] Empresa fechada: equity value total no lugar do valor por ação, sem cotação.
-- [ ] Premissas: anos usados na média histórica (1 a 5).
+## Modelo v1.8 (Fase 1, parte B, concluída em 22/12/2026)
+- [x] Aba Empresa: tipo de empresa, regime tributário e desconto de liquidez.
+- [x] Prêmio de risco específico: usa o `WACC!C13`, que já existia.
+- [x] Comps: EV/EBIT, P/VP, dividend yield e EV/EBITDA de meio de ciclo.
+- [x] Empresa fechada: equity value total no lugar do valor por ação, sem cotação.
+- [x] Premissas: anos usados na média histórica (1 a 5).
+
+## Ficou para depois da v1.8
+- [ ] Valor implícito e barra no football field para EV/EBIT, P/VP e EV/EBITDA de meio de ciclo (com os múltiplos em destaque por setor).
+- [ ] Lucro Presumido e Simples: calcular o imposto pela receita. Hoje, o analista digita a alíquota efetiva sobre o EBIT.
+- [ ] Decidir com o Nicholas: benefício fiscal da dívida no WACC quando o regime não é Lucro Real.
+- [ ] Decidir com o Nicholas: valor sugerido para aplicar o desconto de liquidez às transações.
+- [ ] Tipo de empresa, regime e desconto de liquidez no painel. Entram com a ficha de critérios.
 
 ## Fase 4 (premissas e DCF)
 - [ ] Gerador de premissas por convergência (valor inicial, valor final e ano em que começa).

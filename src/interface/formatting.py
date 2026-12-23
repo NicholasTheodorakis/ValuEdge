@@ -16,11 +16,21 @@ def per_share(value: float) -> str:
 
 
 def thousands_to_text(value: float) -> str:
-    """Recebe R$ mil e devolve em milhões ou bilhões: 210273 -> 'R$ 210,3 mi'."""
+    """Recebe R$ mil e devolve em mil, milhões ou bilhões: 210273 -> 'R$ 210,3 mi'.
+
+    Até R$ 10 milhões, mantém precisão para empresas pequenas: 'R$ 850 mil', 'R$ 3,25 mi'.
+    """
     sign, size = ("−" if value < 0 else ""), abs(value)
     if size >= 1_000_000:
         return f"{sign}R$ {number(size / 1_000_000, 2)} bi"
-    return f"{sign}R$ {number(size / 1_000, 1)} mi"
+    if 0 < size < 1_000:
+        return f"{sign}R$ {number(size)} mil"
+    return f"{sign}R$ {number(size / 1_000, 2 if 0 < size < 10_000 else 1)} mi"
+
+
+def shown_value(value: float, closed: bool) -> str:
+    """Valor por ação na companhia aberta; equity value total na empresa fechada."""
+    return thousands_to_text(value) if closed else per_share(value)
 
 
 def markdown(text: str) -> str:

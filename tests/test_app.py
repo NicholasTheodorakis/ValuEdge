@@ -111,6 +111,28 @@ def test_missing_document_is_shown_without_blocking() -> None:
     assert "Checagens" in [tab.label for tab in app.tabs]  # sem contar como problema
 
 
+def test_closed_company_shows_only_the_total_equity_value() -> None:
+    # Ações, preço e 52 semanas ficaram digitados: mesmo assim, não podem aparecer.
+    app = _run(_example(Empresa={"C39": 2, "C41": 0.10}))
+    assert _metric(app, "Equity value total (DCF)") == "R$ 163,9 mi"  # 182.139 × 0,9
+    assert not any("ação" in item.label or item.delta for item in app.metric)
+    texts = [item.value for item in (*app.caption, *app.subheader, *app.markdown)]
+    assert not any("por ação" in text.lower() or "cotação" in text.lower() for text in texts)
+
+    bridge = next(item.value for item in app.dataframe if "Item" in item.value.columns)
+    rows = dict(zip(bridge["Item"], bridge["Valor"]))
+    assert rows["Equity antes do desconto"] == "R$ 182,1 mi"
+    assert rows["(−) Desconto de liquidez (10,0%)"] == "−R$ 18,2 mi"
+    assert rows["Equity Value"] == "R$ 163,9 mi"
+    assert not any("ação" in item.lower() or "ações" in item.lower() for item in rows)
+
+    risk_free = next(item for item in app.number_input if item.label == "Taxa livre de risco (%)")
+    risk_free.set_value(12.0)
+    next(item for item in app.button if item.label == "Calcular").click().run()
+    assert not app.exception
+    assert any("Equity value total" in item.value and "163,9" in item.value for item in app.success)
+
+
 def test_blank_model_opens_without_inventing_a_result() -> None:
     app = _run(MODEL_PATH.read_bytes())
     assert not app.metric
@@ -145,6 +167,8 @@ def test_refuses_model_with_changed_formula(tmp_path: Path) -> None:
         (thousands_to_text(210_273), "R$ 210,3 mi"),
         (thousands_to_text(-39_770), "−R$ 39,8 mi"),
         (thousands_to_text(2_500_000), "R$ 2,50 bi"),
+        (thousands_to_text(3_254), "R$ 3,25 mi"),
+        (thousands_to_text(-850), "−R$ 850 mil"),
         (like_excel(54, '0" d";\\(0" d"\\);"-"'), "54 dias"),
         (like_excel(4.52, '0.0"x";\\(0.0"x"\\);"-"'), "4,5x"),
         (like_excel(None, "General"), ""),

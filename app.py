@@ -17,7 +17,7 @@ from src.entrada.model_file import find_problem
 from src.entrada.public_company import COMPANIES, LAST_YEAR, fill, latest_quarter, open_items
 from src.excel.writer import Inputs
 from src.interface import football_field, statements
-from src.interface.formatting import markdown, number, per_share, percent, thousands_to_text
+from src.interface.formatting import markdown, number, per_share, percent, shown_value, thousands_to_text
 from src.valuation.assumptions import (
     DRIVERS,
     SCENARIOS,
@@ -31,7 +31,14 @@ from src.valuation.assumptions import (
     log_entries,
     to_display,
 )
-from src.valuation.results import Results, Valuation, apply_inputs, read_results, recalculated_workbook
+from src.valuation.results import (
+    Results,
+    Valuation,
+    apply_inputs,
+    is_closed,
+    read_results,
+    recalculated_workbook,
+)
 
 EXAMPLE, PUBLIC, UPLOAD = "Empresa fictícia (exemplo)", "Companhia aberta (CVM)", "Anexar planilha"
 STATUS_LABELS = {
@@ -132,7 +139,7 @@ def header(book: Workbook, results: Results) -> None:
     sheet = book["Empresa"]
     reference = sheet["C11"].value
     company.header(str(sheet["C4"].value or "Empresa sem nome"), anchor=False)
-    details = [str(sheet["C5"].value or "")]
+    details = ["Empresa fechada" if is_closed(book) else str(sheet["C5"].value or "")]
     if hasattr(reference, "strftime"):
         details.append(f"data-base {reference:%d/%m/%Y}")
     company.caption(" · ".join(item for item in details if item))
@@ -168,43 +175,49 @@ def result_tab(book: Workbook, results: Results) -> None:
             icon="🕓",
         )
     headline(valuation)
+    unit = "equity value total" if valuation.closed else "valor por ação"
 
     chart_column, bridge_column = st.columns([2, 1], gap="medium")
     with chart_column:
         st.subheader("Football field", anchor=False)
-        st.caption(markdown("Faixa de valor por ação em cada método (R$)"))
+        st.caption(f"Faixa de {unit} em cada método")
         st.altair_chart(football_field.chart(valuation), width="stretch")
         with st.expander("Ver em tabela"):
             st.dataframe(football_field.table(valuation), hide_index=True, width="stretch")
     with bridge_column:
-        st.subheader("Do EV ao valor por ação", anchor=False)
+        st.subheader(f"Do EV ao {unit}", anchor=False)
         st.caption("DCF no cenário ativo")
         st.dataframe(bridge(book, valuation), hide_index=True, width="stretch")
 
     st.subheader("Sensibilidade", anchor=False)
-    st.caption("Valor por ação conforme o WACC e o crescimento na perpetuidade (g)")
-    st.dataframe(statements.sensitivity(book), hide_index=True, width="stretch")
+    st.caption(f"{unit.capitalize()} conforme o WACC e o crescimento na perpetuidade (g)")
+    st.dataframe(statements.sensitivity(book, valuation.closed), hide_index=True, width="stretch")
 
 
 def headline(valuation: Valuation) -> None:
-    columns = st.columns(5)
     delta = None
     if valuation.upside is not None and valuation.price:
         delta = markdown(f"{percent(valuation.upside)} vs. {per_share(valuation.price)}")
-    columns[0].metric(
-        "Valor por ação (DCF)", per_share(valuation.per_share), delta, border=True
+    # Na empresa fechada, o equity value já é o número principal.
+    columns = iter(st.columns(4 if valuation.closed else 5))
+    next(columns).metric(
+        "Equity value total (DCF)" if valuation.closed else "Valor por ação (DCF)",
+        shown_value(valuation.shown_value, valuation.closed),
+        delta,
+        border=True,
     )
     ev, equity = valuation.enterprise_value / 1_000, valuation.equity_value / 1_000
-    columns[1].metric(markdown("EV (R$ milhões)"), number(ev, 1), border=True)
-    columns[2].metric(markdown("Equity (R$ milhões)"), number(equity, 1), border=True)
+    next(columns).metric(markdown("EV (R$ milhões)"), number(ev, 1), border=True)
+    if not valuation.closed:
+        next(columns).metric(markdown("Equity (R$ milhões)"), number(equity, 1), border=True)
     multiple = valuation.implied_multiple
-    columns[3].metric(
+    next(columns).metric(
         "EV/EBITDA implícito",
         f"{number(multiple, 1)}x" if multiple is not None else "n.d.",
         border=True,
         help="Enterprise Value do DCF dividido pelo EBITDA ajustado LTM.",
     )
-    columns[4].metric("WACC", percent(valuation.wacc), border=True)
+    next(columns).metric("WACC", percent(valuation.wacc), border=True)
 
 
 def bridge(book: Workbook, valuation: Valuation) -> pd.DataFrame:
@@ -216,12 +229,19 @@ def bridge(book: Workbook, valuation: Valuation) -> pd.DataFrame:
     ]
     if valuation.other_adjustments:
         rows.append(("(±) Outros ajustes", thousands_to_text(valuation.other_adjustments)))
-    shares = book["Empresa"]["C16"].value / 1_000
-    rows += [
-        ("Equity Value", thousands_to_text(valuation.equity_value)),
-        ("Ações (milhões)", number(shares, 1)),
-        ("Valor por ação", per_share(valuation.per_share)),
-    ]
+    if valuation.liquidity_discount:
+        discount = valuation.equity_value - valuation.equity_before_discount
+        rows += [
+            ("Equity antes do desconto", thousands_to_text(valuation.equity_before_discount)),
+            (f"(−) Desconto de liquidez ({percent(valuation.liquidity_discount)})", thousands_to_text(discount)),
+        ]
+    rows.append(("Equity Value", thousands_to_text(valuation.equity_value)))
+    if not valuation.closed:
+        shares = book["Empresa"]["C16"].value / 1_000
+        rows += [
+            ("Ações (milhões)", number(shares, 1)),
+            ("Valor por ação", per_share(valuation.shown_value)),
+        ]
     return pd.DataFrame(rows, columns=["Item", "Valor"])
 
 
@@ -279,7 +299,7 @@ def assumptions_tab(book: Workbook, inputs_book: Workbook, results: Results) -> 
             st.error(str(error))
             return
         state.version += 1
-        state.previous = results.valuation.per_share if results.valuation else None
+        state.previous = results.valuation.shown_value if results.valuation else None
         state.just_calculated = True
         st.rerun()
     if state.pop("just_calculated", False):
@@ -287,13 +307,15 @@ def assumptions_tab(book: Workbook, inputs_book: Workbook, results: Results) -> 
 
 
 def show_effect(results: Results) -> None:
-    """Mostra, abaixo do botão, o que a mudança fez com o valor por ação."""
+    """Mostra, abaixo do botão, o que a mudança fez com o resultado."""
     if results.valuation is None:
         blocked(results)
         return
-    text = f"**Valor por ação: {per_share(results.valuation.per_share)}**"
+    closed = results.valuation.closed
+    name = "Equity value total" if closed else "Valor por ação"
+    text = f"**{name}: {shown_value(results.valuation.shown_value, closed)}**"
     if state.previous is not None:
-        text += f" (antes: {per_share(state.previous)})"
+        text += f" (antes: {shown_value(state.previous, closed)})"
     st.success(markdown(f"{text}. Detalhes na aba Resultado."), icon="✅")
 
 
@@ -309,7 +331,8 @@ def scenario_editor(book: Workbook, inputs_book: Workbook, offset: int) -> dict:
             for column in YEAR_COLUMNS
         ]
         rows.append([driver.label, *past, *future])
-    past_names = ["Média 3 anos", "Último ano"]
+    average_years = sheet["C4"].value or "histórica:"
+    past_names = [f"Média {average_years} {'ano' if average_years == 1 else 'anos'}", "Último ano"]
     numeric = {
         name: st.column_config.NumberColumn(name, format="localized", step=0.01)
         for name in past_names + years

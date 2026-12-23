@@ -1,6 +1,5 @@
 """Modelo v1.7: um teste por mudança e a regressão contra as versões anteriores."""
 
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import openpyxl
@@ -11,10 +10,11 @@ from src.config import MODEL_PATH, ROOT
 from src.entrada.example_company import BALANCE_SHEET, build_inputs
 from src.excel.writer import Inputs
 from src.valuation.results import read_results
-from tests.helpers import recalculated
+from tests.helpers import differences, formula_errors, recalculate_all, recalculated, status
 
 V1_0 = ROOT / "modelo" / "Modelo_Padrao_Valuation_IB_v1.0.xlsx"
 V1_6 = ROOT / "modelo" / "Modelo_Padrao_Valuation_IB_v1.6.xlsx"
+V1_7 = ROOT / "modelo" / "Modelo_Padrao_Valuation_IB_v1.7.xlsx"
 WACC = 0.16776
 
 
@@ -54,16 +54,7 @@ CASES: dict[str, Inputs] = {
 
 @pytest.fixture(scope="module")
 def books(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Workbook]:
-    """Recalcula todos os casos, quatro de cada vez."""
-    folders = {name: tmp_path_factory.mktemp(name) for name in CASES}
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        done = {name: pool.submit(recalculated, CASES[name], folders[name]) for name in CASES}
-        return {name: job.result() for name, job in done.items()}
-
-
-def _status(book: Workbook) -> dict[int, str]:
-    sheet = book["Checagens"]
-    return {sheet[f"B{row}"].value: sheet[f"F{row}"].value for row in range(8, 28)}
+    return recalculate_all(CASES, tmp_path_factory)
 
 
 # ---------- 1. Meio de período no Gordon (já vinha da v1.2) ----------
@@ -93,7 +84,7 @@ def test_multiple_is_not_significant_without_positive_ebitda(books: dict[str, Wo
 @pytest.mark.parametrize("case", ["base", "fim_de_ano", "multiplo", "g13"])
 def test_sensitivity_center_matches_the_dcf(books: dict[str, Workbook], case: str) -> None:
     book = books[case]
-    assert _status(book)[18] == "OK"
+    assert status(book)[18] == "OK"
     table = "E19" if case == "multiplo" else "E11"
     assert book["Sensibilidade"][table].value == pytest.approx(book["DCF"]["C35"].value, abs=1e-6)
 
@@ -105,7 +96,7 @@ def test_wrong_sensitivity_table_is_an_error(tmp_path: Path, center: str) -> Non
     broken.save(tmp_path / "alterado.xlsx")
     book = recalculated(build_inputs(), tmp_path, tmp_path / "alterado.xlsx")
     assert book["Checagens"]["D25"].value == pytest.approx(0.02)
-    assert _status(book)[18] == "ERRO"
+    assert status(book)[18] == "ERRO"
     assert read_results(book).valuation is None
 
 
@@ -131,8 +122,8 @@ def test_terminal_value_alerts(
     book = books[case]
     assert book["DCF"]["C21"].value == pytest.approx(share, rel=1e-9)
     assert book["Checagens"]["D26"].value == pytest.approx(max(0, share - 0.75), abs=1e-9)
-    status = _status(book)
-    assert (status[19], status[9]) == (above_75, above_85)
+    checks = status(book)
+    assert (checks[19], checks[9]) == (above_75, above_85)
     assert read_results(book).valuation is not None  # alerta não bloqueia
 
 
@@ -142,14 +133,14 @@ def test_terminal_value_alerts(
 # ---------- 6. Documentos disponíveis ----------
 
 def test_checks_without_balance_have_no_data(books: dict[str, Workbook]) -> None:
-    status = _status(books["sem_balanco"])
-    assert {number for number, value in status.items() if value == "SEM DADOS"} == {1, 2, 3, 5, 20}
+    checks = status(books["sem_balanco"])
+    assert {number for number, value in checks.items() if value == "SEM DADOS"} == {1, 2, 3, 5, 20}
 
 
 def test_checks_without_cash_flow_have_no_data(books: dict[str, Workbook]) -> None:
-    status = _status(books["sem_dfc"])
-    assert {number for number, value in status.items() if value == "SEM DADOS"} == {2}
-    assert "ERRO" not in status.values()
+    checks = status(books["sem_dfc"])
+    assert {number for number, value in checks.items() if value == "SEM DADOS"} == {2}
+    assert "ERRO" not in checks.values()
 
 
 def test_company_without_balance_needs_the_balances_typed(books: dict[str, Workbook]) -> None:
@@ -169,54 +160,31 @@ def test_empty_balance_is_pending(
     books: dict[str, Workbook], case: str, empty_columns: int
 ) -> None:
     assert books[case]["Checagens"]["D27"].value == empty_columns
-    assert _status(books[case])[20] == "PENDENTE"
+    assert status(books[case])[20] == "PENDENTE"
     results = read_results(books[case])
     assert results.valuation is None
     assert any("balanço está vazio" in reason for reason in results.blocked_by)
 
 
 def test_blank_field_is_pending_not_absent(books: dict[str, Workbook]) -> None:
-    status = _status(books["campo_vazio"])
-    assert status[20] == "PENDENTE" and status[1] == "OK"
+    checks = status(books["campo_vazio"])
+    assert checks[20] == "PENDENTE" and checks[1] == "OK"
 
 
 # ---------- Todas as situações sem erro de fórmula ----------
 
 @pytest.mark.parametrize("case", list(CASES))
 def test_no_formula_errors(books: dict[str, Workbook], case: str) -> None:
-    errors = [
-        f"{sheet.title}!{cell.coordinate}"
-        for sheet in books[case]
-        for row in sheet.iter_rows()
-        for cell in row
-        if cell.data_type == "e"
-    ]
-    assert errors == []
+    assert formula_errors(books[case]) == []
 
 
 # ---------- Regressão ----------
 
-def _differences(before: Workbook, after: Workbook) -> set[str]:
-    """Células de `before` com outro valor em `after`."""
-    changed = set()
-    for sheet in before:
-        for row in sheet.iter_rows():
-            for cell in row:
-                old, new = cell.value, after[sheet.title][cell.coordinate].value
-                same = (
-                    new == pytest.approx(old, rel=1e-9, abs=1e-9)
-                    if isinstance(old, (int, float)) and isinstance(new, (int, float))
-                    else old == new
-                )
-                if not same:
-                    changed.add(f"{sheet.title}!{cell.coordinate}")
-    return changed
-
-
-def test_v1_7_keeps_every_number_of_v1_6(books: dict[str, Workbook], tmp_path: Path) -> None:
-    before = recalculated(build_inputs(), tmp_path, V1_6)
+def test_v1_7_keeps_every_number_of_v1_6(tmp_path: Path) -> None:
+    before = recalculated(build_inputs(), tmp_path / "antes", V1_6)
+    after = recalculated(build_inputs(), tmp_path / "depois", V1_7)
     # Só textos de explicação e o número da versão mudam.
-    assert _differences(before, books["base"]) == {
+    assert differences(before, after) == {
         "LEIAME!C6", "LEIAME!C30", "LEIAME!C48", "Checagens!B3",
     }
 
@@ -238,7 +206,6 @@ def test_gordon_correction_alone_on_v1_0(tmp_path: Path) -> None:
             assert cell.value.count(f"(1+$B{row})^5") == 1
             cell.value = cell.value.replace(f"(1+$B{row})^5", f"(1+$B{row})^Projecao!$H$28")
     book.save(tmp_path / "v1.0_gordon.xlsx")
-    (tmp_path / "antes").mkdir()
     before = recalculated(inputs, tmp_path / "antes", V1_0)
     after = recalculated(inputs, tmp_path / "depois", tmp_path / "v1.0_gordon.xlsx")
 
@@ -254,6 +221,6 @@ def test_gordon_correction_alone_on_v1_0(tmp_path: Path) -> None:
     assert after["DCF"]["C34"].value == pytest.approx(after["Sensibilidade"]["E11"].value)
 
     # Nada fora do DCF, da sensibilidade e dos resumos que leem o DCF muda.
-    changed = {name.split("!")[0] for name in _differences(before, after)}
+    changed = {name.split("!")[0] for name in differences(before, after)}
     assert changed <= {"DCF", "Sensibilidade", "Empresa", "FootballField", "Checagens"}
-    assert not {"DCF!C10", "DCF!C13", "DCF!C14", "DCF!C24"} & _differences(before, after)
+    assert not {"DCF!C10", "DCF!C13", "DCF!C14", "DCF!C24"} & differences(before, after)
