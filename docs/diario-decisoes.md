@@ -2,6 +2,24 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 22/12/2026 — Modelo v1.9: benefício fiscal da dívida só no Lucro Real
+
+- **Decisão do Nicholas:** no Lucro Presumido e no Simples, o WACC sai sem o benefício fiscal da dívida. Nesses regimes o imposto é calculado sobre a receita, então os juros não o reduzem.
+- **Onde muda:** `WACC!C9` passa a ser a alíquota de `Empresa!C13` no Lucro Real e 0% nos outros regimes. Afeta o custo da dívida após o IR e o beta realavancado (Hamada).
+- **Efeito com a empresa fictícia fechada,** mantendo os 34% sobre o EBIT para isolar a mudança:
+
+| | Lucro Real | Presumido ou Simples | Diferença |
+|---|---|---|---|
+| Beta realavancado | 1,165 | 1,25 | |
+| WACC | 16,8% | 18,0% | +1,2 p.p. |
+| EV (R$ mil) | 221.149 | 200.591 | −20.559 (−9,3%) |
+| Equity value total (R$ mil) | 182.139 | 161.581 | −20.559 (−11,3%) |
+
+- **Alíquota dos pares separada** (`Comps!T5`, padrão 34%, editável): o beta dos pares era desalavancado pela alíquota da empresa avaliada. Eles são companhias abertas no Lucro Real; a alíquota efetiva de uma empresa do Presumido distorceria o beta de referência.
+- **A checagem 21 continua em ALERTA** nesses regimes, agora só para conferir a alíquota efetiva sobre o EBIT, que ainda é digitada.
+- **Conferência:** no Lucro Real nenhum número muda da v1.8 para a v1.9 (R$ 18,21). 175 testes passam; 1.939 de 1.939 fórmulas iguais no Excel e no LibreOffice, sem erro; gráfico idêntico. Script: `modelo/scripts/criar_v1_9.py`.
+- Planilhas preenchidas na v1.8 precisam ser copiadas para a v1.9.
+
 ## 22/12/2026 — Desconto de liquidez fora das transações precedentes
 
 - **Decisão do Nicholas:** o desconto de liquidez não vale para as transações precedentes. O valor sugerido do campo `Empresa!C42` é 0 (não), como a v1.8 já traz. O preço pago por empresa fechada já reflete a baixa liquidez; descontar de novo contaria o efeito duas vezes.

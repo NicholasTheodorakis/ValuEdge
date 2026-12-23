@@ -19,7 +19,7 @@
 ## Ficou para depois da v1.8
 - [ ] Valor implícito e barra no football field para EV/EBIT, P/VP e EV/EBITDA de meio de ciclo (com os múltiplos em destaque por setor).
 - [ ] Lucro Presumido e Simples: calcular o imposto pela receita. Hoje, o analista digita a alíquota efetiva sobre o EBIT.
-- [ ] Decidir com o Nicholas: benefício fiscal da dívida no WACC quando o regime não é Lucro Real.
+- [x] Benefício fiscal da dívida no WACC só no Lucro Real. (Nicholas, 22/12/2026; modelo v1.9)
 - [x] Valor sugerido para aplicar o desconto de liquidez às transações: não. (Nicholas, 22/12/2026)
 - [ ] Tipo de empresa, regime e desconto de liquidez no painel. Entram com a ficha de critérios.
 
