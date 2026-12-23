@@ -2,11 +2,16 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 22/12/2026 — Desconto de liquidez fora das transações precedentes
+
+- **Decisão do Nicholas:** o desconto de liquidez não vale para as transações precedentes. O valor sugerido do campo `Empresa!C42` é 0 (não), como a v1.8 já traz. O preço pago por empresa fechada já reflete a baixa liquidez; descontar de novo contaria o efeito duas vezes.
+- O campo continua editável em cada valuation e entra na ficha de critérios com essa sugestão. Quem ligar precisa justificar em LogPremissas.
+
 ## 22/12/2026 — Modelo v1.8: empresa fechada e múltiplos novos (Fase 1, parte B)
 
 - **Versão:** v1.8 a partir da v1.7, por script (`modelo/scripts/criar_v1_8.py`). O pedido chamava de v1.1. Nenhuma célula mudou de lugar.
 - **Campos novos na aba Empresa:** tipo de empresa (`C39`), regime tributário (`C40`), desconto de liquidez (`C41`) e "aplicar o desconto às transações precedentes" (`C42`). O prêmio de risco específico continua no `WACC!C13`.
-- **Desconto de liquidez** (padrão 0%) reduz o equity value do DCF, da sensibilidade e dos comparáveis. As transações ficam fora por padrão, porque o preço pago por empresa fechada já reflete a baixa liquidez; o campo `C42` liga. **Valor sugerido a confirmar com o Nicholas.**
+- **Desconto de liquidez** (padrão 0%) reduz o equity value do DCF, da sensibilidade e dos comparáveis. As transações ficam fora por padrão, porque o preço pago por empresa fechada já reflete a baixa liquidez; o campo `C42` liga. Valor sugerido confirmado pelo Nicholas (ver acima).
 - **Empresa fechada:** DCF, sensibilidade, comparáveis, transações, football field e painel mostram o equity value total em R$ mil. Somem preço, upside, valor de mercado e a barra de 52 semanas, mesmo que tenha ficado algum valor digitado. O número de ações deixa de ser exigido.
 - **Regime tributário:** o modelo registra o regime e não muda o cálculo sozinho. No Presumido e no Simples, a checagem 21 dá ALERTA: o imposto vem da receita e os juros não o reduzem, então a alíquota (`Empresa!C13`) e o benefício fiscal da dívida no WACC precisam de revisão. Sem tipo, regime ou desconto preenchido, a checagem fica PENDENTE e bloqueia o resultado.
 - **Comps:** EV/EBIT, P/VP, dividend yield e EV/EBITDA de meio de ciclo, com quartis e mediana. Denominador zero ou negativo dá "n.s.".

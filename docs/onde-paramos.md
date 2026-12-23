@@ -16,10 +16,9 @@ Atualizado em 22/12/2026, ao fim da Fase 1.
 - **Lucro Presumido e Simples Nacional:** o modelo registra o regime e avisa (checagem 21), mas o imposto continua sendo uma alíquota sobre o EBIT, digitada pelo analista.
 - **Tipo de empresa, regime e desconto de liquidez** são digitados no Excel. No painel, entram com a ficha de critérios.
 
-## Decisões do Nicholas em aberto
+## Decisão do Nicholas em aberto
 
-1. Valor sugerido para "aplicar o desconto de liquidez às transações precedentes". Hoje: não.
-2. No Presumido e no Simples, retirar do WACC o benefício fiscal da dívida? Hoje: o modelo só avisa.
+- No Presumido e no Simples, retirar do WACC o benefício fiscal da dívida? Hoje: o modelo só avisa.
 
 ## Próxima etapa
 
