@@ -5,7 +5,7 @@ from pathlib import Path
 
 import openpyxl
 
-from src.config import MODEL_PATH
+from src.config import MODEL_PATH, MODEL_VERSION
 from src.excel.writer import write_inputs
 from src.entrada.example_company import build_inputs
 
@@ -47,4 +47,4 @@ def test_discount_rows_show_decimals() -> None:
 
 def test_version_in_readme_sheet_matches_the_file_name() -> None:
     version = openpyxl.load_workbook(MODEL_PATH)["LEIAME"]["C30"].value
-    assert version.startswith(MODEL_PATH.stem[-4:])
+    assert version.startswith(f"{MODEL_VERSION} ")

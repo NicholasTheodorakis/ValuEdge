@@ -1,19 +1,38 @@
 """O LibreOffice recalcula o modelo e os resultados batem com a conta feita à mão."""
 
 from datetime import date
-from pathlib import Path
 
 import pytest
 from openpyxl.workbook import Workbook
 
-from src.entrada.example_company import build_inputs
+from src.entrada.example_company import BALANCE_SHEET
+from src.excel.writer import Inputs
 from src.valuation.results import read_results
-from tests.helpers import recalculated as _recalculated
+from tests.helpers import example_inputs, recalculate_all
+
+# Um recálculo só para todos os casos: o LibreOffice abre uma vez, em vez de uma por teste.
+CASES: dict[str, Inputs] = {
+    "base": example_inputs(),
+    "fim_do_ano": example_inputs(Empresa={"C11": date(2025, 12, 31)}),
+    "aliquota_gradual": example_inputs(Empresa={"C24": 0.17}),
+    "pre_ifrs16": example_inputs(Empresa={"C14": 0}),
+    "sem_WACC_C6": example_inputs(WACC={"C6": None}),
+    "sem_DCF_C5": example_inputs(DCF={"C5": None}),
+    "sem_Empresa_C11": example_inputs(Empresa={"C11": None}),
+    "data_base_tarde": example_inputs(Empresa={"C11": date(2027, 3, 31)}),
+    # estoque a mais em 2025: o balanço deixa de fechar
+    "desbalanceada": example_inputs(BP={"G11": BALANCE_SHEET[11][4] + 1_000}),
+}
 
 
 @pytest.fixture(scope="module")
-def results(tmp_path_factory: pytest.TempPathFactory) -> Workbook:
-    return _recalculated(build_inputs(), tmp_path_factory.mktemp("base"))
+def books(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Workbook]:
+    return recalculate_all(CASES, tmp_path_factory)
+
+
+@pytest.fixture(scope="module")
+def results(books: dict[str, Workbook]) -> Workbook:
+    return books["base"]
 
 
 @pytest.mark.parametrize(
@@ -84,18 +103,14 @@ def test_implied_growth_reproduces_the_exit_multiple(results: Workbook) -> None:
     assert gordon == pytest.approx(multiple, rel=1e-9)
 
 
-def test_year_end_reference_date_uses_the_full_year(tmp_path: Path) -> None:
-    inputs = build_inputs()
-    inputs["Empresa"]["C11"] = date(2025, 12, 31)
-    results = _recalculated(inputs, tmp_path)
+def test_year_end_reference_date_uses_the_full_year(books: dict[str, Workbook]) -> None:
+    results = books["fim_do_ano"]
     assert results["Projecao"]["D29"].value == 1
     assert results["DCF"]["C35"].value == pytest.approx(_independent_dcf(stub=1)[1], rel=1e-9)
 
 
-def test_tax_rate_rises_in_a_straight_line(tmp_path: Path) -> None:
-    inputs = build_inputs()
-    inputs["Empresa"]["C24"] = 0.17
-    results = _recalculated(inputs, tmp_path)
+def test_tax_rate_rises_in_a_straight_line(books: dict[str, Workbook]) -> None:
+    results = books["aliquota_gradual"]
     rates = [results["Premissas"][f"{column}71"].value for column in "EFGHI"]
     assert rates == pytest.approx([0.17, 0.2125, 0.255, 0.2975, 0.34])
     assert results["Projecao"]["D14"].value == pytest.approx(-36_960 * 0.17)
@@ -103,10 +118,8 @@ def test_tax_rate_rises_in_a_straight_line(tmp_path: Path) -> None:
     assert results["WACC"]["C9"].value == 0.34  # o WACC usa a alíquota de longo prazo
 
 
-def test_pre_ifrs16_ignores_new_leases(tmp_path: Path) -> None:
-    inputs = build_inputs()
-    inputs["Empresa"]["C14"] = 0
-    results = _recalculated(inputs, tmp_path)
+def test_pre_ifrs16_ignores_new_leases(books: dict[str, Workbook]) -> None:
+    results = books["pre_ifrs16"]
     assert results["Projecao"]["D19"].value == 0
     assert results["DCF"]["C25"].value == pytest.approx(34_770)  # sem os arrendamentos
 
@@ -120,19 +133,15 @@ def test_pre_ifrs16_ignores_new_leases(tmp_path: Path) -> None:
     ],
 )
 def test_missing_essential_input_is_pending(
-    tmp_path: Path, sheet: str, cell: str, row: int, status: str
+    books: dict[str, Workbook], sheet: str, cell: str, row: int, status: str
 ) -> None:
-    inputs = build_inputs()
-    inputs[sheet][cell] = None
-    results = _recalculated(inputs, tmp_path)
+    results = books[f"sem_{sheet}_{cell}"]
     assert results["Checagens"][f"F{row}"].value == status
     assert read_results(results).valuation is None
 
 
-def test_reference_date_outside_year_one_is_an_error(tmp_path: Path) -> None:
-    inputs = build_inputs()
-    inputs["Empresa"]["C11"] = date(2027, 3, 31)
-    assert _recalculated(inputs, tmp_path)["Checagens"]["F21"].value == "ERRO"
+def test_reference_date_outside_year_one_is_an_error(books: dict[str, Workbook]) -> None:
+    assert books["data_base_tarde"]["Checagens"]["F21"].value == "ERRO"
 
 
 def test_reference_date_in_headers(results: Workbook) -> None:
@@ -141,9 +150,9 @@ def test_reference_date_in_headers(results: Workbook) -> None:
 
 def test_checks_are_clean(results: Workbook) -> None:
     sheet = results["Checagens"]
-    status = {sheet[f"B{row}"].value: sheet[f"F{row}"].value for row in range(8, 29)}
+    status = {sheet[f"B{row}"].value: sheet[f"F{row}"].value for row in range(8, 30)}
     # As checagens 16 e 17 são confirmações manuais do analista.
-    assert status == {n: "OK" for n in range(1, 22)} | {16: "PENDENTE", 17: "PENDENTE"}
+    assert status == {n: "OK" for n in range(1, 23)} | {16: "PENDENTE", 17: "PENDENTE"}
 
 
 def test_no_formula_errors(results: Workbook) -> None:
@@ -157,9 +166,7 @@ def test_no_formula_errors(results: Workbook) -> None:
     assert errors == []
 
 
-def test_unbalanced_company_is_flagged(tmp_path: Path) -> None:
-    inputs = build_inputs()
-    inputs["BP"]["G11"] += 1_000  # estoque a mais em 2025: o balanço deixa de fechar
-    sheet = _recalculated(inputs, tmp_path)["Checagens"]
+def test_unbalanced_company_is_flagged(books: dict[str, Workbook]) -> None:
+    sheet = books["desbalanceada"]["Checagens"]
     assert sheet["D8"].value == pytest.approx(1_000)
     assert sheet["F8"].value == "ERRO"

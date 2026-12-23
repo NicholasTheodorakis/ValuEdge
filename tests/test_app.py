@@ -74,6 +74,56 @@ def test_scenario_switch_recalculates() -> None:
     assert _metric(app, "Valor por ação (DCF)") == "R$ 22,36"
 
 
+def test_scenario_on_screen_does_not_change_the_delivered_file() -> None:
+    app = _run()
+    app.segmented_control(key="scenario").set_value("Otimista").run()
+    saved = openpyxl.load_workbook(BytesIO(app.session_state["data"]))
+    assert saved["Empresa"]["C19"].value == 1  # a ficha manda: cenário base
+    assert any("sai no cenário **Base**" in item.value for item in app.sidebar.caption)
+
+
+def _form(app: AppTest, group: str, label: str):
+    """Campo da ficha: a chave muda de versão a cada confirmação."""
+    return next(item for item in getattr(app, group) if item.label == label and "ficha_" in str(item.key))
+
+
+def test_valuation_waits_for_the_confirmed_form() -> None:
+    app = _run(_example(Empresa={"C7": None, "C49": None}))
+    assert not app.metric
+    assert any("confirmar a ficha" in item.value for item in app.markdown)
+    assert any("Setor de atuação" in item.value for item in app.warning)
+    button = next(item for item in app.button if item.label == "Confirmar ficha")
+    assert button.disabled
+
+    _form(app, "selectbox", "Setor de atuação").set_value("Consumo Cíclico › Comércio").run()
+    assert _form(app, "segmented_control", "IFRS 16").value == 0  # varejo sugere pré-IFRS 16
+    next(item for item in app.button if item.label == "Confirmar ficha").click().run()
+    assert not app.exception
+    assert _metric(app, "Valor por ação (DCF)")
+    assert any("Ficha confirmada. **Valor por ação" in item.value for item in app.success)
+    saved = openpyxl.load_workbook(BytesIO(app.session_state["data"]))
+    assert saved["Empresa"]["C14"].value == 0 and saved["Empresa"]["C49"].value is not None
+    logged = {row[0].value: row[3].value for row in saved["LogPremissas"]["C7:F40"] if row[0].value}
+    assert logged["Setor de atuação"] == "Consumo Cíclico › Comércio"
+    assert logged["IFRS 16"] == "Pré-IFRS 16"
+
+
+def test_changing_a_confirmed_criterion_recalculates_and_logs_it() -> None:
+    app = _run()
+    _form(app, "segmented_control", "Critério do EBITDA").set_value(0).run()
+    assert any("Confirme de novo" in item.value for item in app.info)
+    assert _metric(app, "EV/EBITDA implícito") == "4,8x"  # nada muda antes de confirmar
+    next(item for item in app.text_input if item.label == "Justificativa das suas escolhas").set_value("Teste").run()
+    next(item for item in app.button if item.label == "Confirmar ficha").click().run()
+    assert not app.exception
+    assert _metric(app, "EV/EBITDA implícito") == "5,1x"  # 221.149 ÷ 43.400
+    assert any("(antes:" in item.value and "18,21)" in item.value for item in app.success)
+    saved = openpyxl.load_workbook(BytesIO(app.session_state["data"]))
+    row = [saved["LogPremissas"][f"{column}7"].value for column in "CFGH"]
+    assert row == ["Critério do EBITDA", "Reportado", "Teste", "Ficha de critérios"]
+    assert saved["LogPremissas"]["C8"].value is None  # só o que mudou
+
+
 def test_upload_shows_the_attached_company() -> None:
     app = _run()
     app.radio[0].set_value("Anexar planilha").run()

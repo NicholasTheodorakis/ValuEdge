@@ -8,7 +8,7 @@ from src.config import MODEL_PATH, ROOT
 from src.entrada.example_company import build_inputs
 from src.excel.writer import Inputs, write_inputs
 from src.valuation.results import read_results
-from tests.helpers import differences, formula_errors, recalculate_all, recalculated, status
+from tests.helpers import formula_errors, recalculate_all, status, version_changes
 
 V1_7 = ROOT / "modelo" / "Modelo_Padrao_Valuation_IB_v1.7.xlsx"
 V1_8 = ROOT / "modelo" / "Modelo_Padrao_Valuation_IB_v1.8.xlsx"
@@ -269,10 +269,8 @@ def test_no_formula_errors(books: dict[str, Workbook], case: str) -> None:
 
 
 def test_v1_8_keeps_every_number_of_v1_7(tmp_path) -> None:
-    before = recalculated(build_inputs(), tmp_path / "antes", V1_7)
-    after = recalculated(build_inputs(), tmp_path / "depois", V1_8)
     # Só textos de explicação e células novas mudam; nenhum número da companhia aberta.
-    assert differences(before, after) == {
+    assert version_changes(V1_7, V1_8, tmp_path) == {
         "Premissas!B4", "Premissas!C4", "Premissas!K4", "DCF!B31", "DCF!C31", "DCF!D31",
         "LEIAME!C30", "LEIAME!C43", "Empresa!D17", "Pitchbook!D15", "Pitchbook!D17",
         "Checagens!C20", "Checagens!G20", "Checagens!C25",

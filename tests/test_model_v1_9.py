@@ -9,7 +9,7 @@ from src.config import ROOT
 from src.entrada.example_company import build_inputs
 from src.excel.writer import Inputs
 from src.valuation.results import read_results
-from tests.helpers import differences, formula_errors, recalculate_all, recalculated, status
+from tests.helpers import formula_errors, recalculate_all, status, version_changes
 
 V1_8 = ROOT / "modelo" / "Modelo_Padrao_Valuation_IB_v1.8.xlsx"
 V1_9 = ROOT / "modelo" / "Modelo_Padrao_Valuation_IB_v1.9.xlsx"
@@ -103,10 +103,8 @@ def test_chart_is_identical_to_v1_8() -> None:
 
 
 def test_v1_9_keeps_every_number_of_v1_8(tmp_path) -> None:
-    before = recalculated(build_inputs(), tmp_path / "antes", V1_8)
-    after = recalculated(build_inputs(), tmp_path / "depois", V1_9)
     # No Lucro Real, só textos de explicação e o campo da alíquota dos pares mudam.
-    assert differences(before, after) == {
+    assert version_changes(V1_8, V1_9, tmp_path) == {
         "LEIAME!C30", "WACC!B9", "WACC!E9", "WACC!E16", "Empresa!D13", "Empresa!D40",
         "Checagens!G28", "Comps!T4", "Comps!T5",
     }

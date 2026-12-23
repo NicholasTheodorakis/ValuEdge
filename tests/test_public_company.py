@@ -93,6 +93,8 @@ def test_equity_movements_skip_balances_and_net_income() -> None:
 def weg() -> Workbook:
     filled = fill(COMPANIES["WEG (WEGE3)"], 2025, date(2026, 9, 30), date(2026, 12, 16))
     assert filled.problems == []
+    # Ficha de critérios confirmada, como o analista faz no painel.
+    filled.inputs["Empresa"] |= {"C45": "Treino", "C46": 0, "C49": date(2026, 12, 16)}
     return recalculated_workbook(apply_inputs(MODEL_PATH.read_bytes(), filled.inputs))
 
 
@@ -187,7 +189,9 @@ def test_panel_shows_the_public_company() -> None:
     app.radio[0].set_value("Companhia aberta (CVM)").run()
     assert not app.exception
     assert app.header[0].value == "WEG S.A."
-    assert app.metric  # cenário base preenchido
+    assert not app.metric  # sem a ficha confirmada, nenhum resultado aparece
+    assert any("sugestões" in item.value for item in app.info)
+    assert any("classificação da B3" in item.value for item in app.caption)
     assert any("Pagamento de arrendamentos" in item.value for item in app.markdown)
 
 

@@ -10,7 +10,7 @@ from src.config import MODEL_PATH, ROOT
 from src.entrada.example_company import BALANCE_SHEET, build_inputs
 from src.excel.writer import Inputs
 from src.valuation.results import read_results
-from tests.helpers import differences, formula_errors, recalculate_all, recalculated, status
+from tests.helpers import differences, formula_errors, recalculate_all, recalculated, status, version_changes
 
 V1_0 = ROOT / "modelo" / "Modelo_Padrao_Valuation_IB_v1.0.xlsx"
 V1_6 = ROOT / "modelo" / "Modelo_Padrao_Valuation_IB_v1.6.xlsx"
@@ -181,10 +181,8 @@ def test_no_formula_errors(books: dict[str, Workbook], case: str) -> None:
 # ---------- Regressão ----------
 
 def test_v1_7_keeps_every_number_of_v1_6(tmp_path: Path) -> None:
-    before = recalculated(build_inputs(), tmp_path / "antes", V1_6)
-    after = recalculated(build_inputs(), tmp_path / "depois", V1_7)
     # Só textos de explicação e o número da versão mudam.
-    assert differences(before, after) == {
+    assert version_changes(V1_6, V1_7, tmp_path) == {
         "LEIAME!C6", "LEIAME!C30", "LEIAME!C48", "Checagens!B3",
     }
 

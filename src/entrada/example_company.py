@@ -138,10 +138,14 @@ def build_inputs() -> Inputs:
         "Empresa": {
             "C4": "Empresa Fictícia S.A.",
             "C5": "FICT3",
+            "C7": "Consumo Cíclico › Utilidades Domésticas",
             "C9": "Dados fictícios para teste",
             "C11": date(2026, 9, 30),
             "C16": 10_000,
             "C17": 15.0,
+            "C45": "Demo",
+            "C46": 0,
+            "C49": date(2026, 12, 22),  # ficha já confirmada: o exemplo abre com o resultado
         },
         "DRE": income,
         "DFC": cash,

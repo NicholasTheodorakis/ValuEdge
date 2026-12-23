@@ -17,13 +17,19 @@
 - [x] Premissas: anos usados na média histórica (1 a 5).
 
 ## Ficou para depois da v1.8
-- [ ] Valor implícito e barra no football field para EV/EBIT, P/VP e EV/EBITDA de meio de ciclo (com os múltiplos em destaque por setor).
-- [ ] Lucro Presumido e Simples: calcular o imposto pela receita. Hoje, o analista digita a alíquota efetiva sobre o EBIT.
 - [x] Benefício fiscal da dívida no WACC só no Lucro Real. (Nicholas, 22/12/2026; modelo v1.9)
 - [x] Valor sugerido para aplicar o desconto de liquidez às transações: não. (Nicholas, 22/12/2026)
-- [ ] Tipo de empresa, regime e desconto de liquidez no painel. Entram com a ficha de critérios.
+- [x] Tipo de empresa, regime e desconto de liquidez no painel. (ficha de critérios, 22/12/2026)
+
+## Ficha de critérios
+- [x] Parte A: empresa, documentos disponíveis e critérios, com sugestão, origem, pendências, registro e memória. (modelo v1.10, 22/12/2026)
+- [ ] **Conferir os nomes dos setores** em `config/setores.csv` com o site da B3 (coleta automática proibida).
+- [ ] Registrar quem enviou os arquivos da empresa fechada, quando e se são auditados. Entra com a leitura do Excel do cliente.
+- [ ] Parte B (Fase 3, com IA): itens candidatos à dívida líquida, ajustes do EBITDA, contas com confiança baixa, normalização do dono, anos do ciclo e negócio principal.
 
 ## Fase 4 (premissas e DCF)
+- [ ] Lucro Presumido e Simples: calcular o imposto pela receita. Hoje, o analista digita a alíquota efetiva sobre o EBIT. (Fase 4 confirmada pelo Nicholas em 22/12/2026)
+- [ ] Valor implícito e barra no football field para EV/EBIT, P/VP e EV/EBITDA de meio de ciclo, com os múltiplos em destaque por setor. (Fase 4 confirmada pelo Nicholas em 22/12/2026)
 - [ ] Gerador de premissas por convergência (valor inicial, valor final e ano em que começa).
 - [ ] Checagem "reinvestimento implícito na perpetuidade" (1 − FCFF ÷ NOPAT contra g ÷ ROIC).
 - [ ] Valor terminal pela fórmula de value driver, com o ROIC na perpetuidade como premissa.
@@ -36,7 +42,7 @@
 ## Informação incompleta
 - [ ] Aviso "informação reduzida" no Excel, no painel e no pitchbook quando faltar documento.
 - [ ] Reconstruir o capital de giro sem balanço (DRE − caixa, ou prazos médios da ficha). Hoje, o painel pede os saldos.
-- [ ] Marcar no painel se a empresa tem balanço e DFC (hoje, só no Excel). Entra com a ficha de critérios.
+- [x] Marcar no painel se a empresa tem balanço e DFC. (ficha de critérios, 22/12/2026)
 
 ## Próximas etapas
 - [x] Ler a DFP e o ITR de uma companhia aberta nos dados abertos da CVM. (WEG, 16/12/2026)
@@ -55,7 +61,8 @@
 - [x] Escolher uma companhia aberta e trazer os dados da CVM. (WEG, 16/12/2026)
 - [ ] Anexar Excel desorganizado ou PDF, com revisão da classificação das contas pelo analista.
 - [ ] Editar comparáveis, transações e dados da empresa no painel (hoje, só no Excel).
-- [ ] Registrar em LogPremissas a troca do critério de IFRS 16 e do método do valor terminal.
+- [x] Registrar em LogPremissas a troca do critério de IFRS 16. (ficha de critérios, 22/12/2026)
+- [ ] Registrar em LogPremissas a troca do método do valor terminal.
 - [ ] Layout em janela estreita: os números do topo ficam cortados e os rótulos do football field se sobrepõem.
 - [ ] Esconder o aviso em inglês do Streamlit que aparece ao abrir.
 - [ ] Gerar a estrutura do pitchbook.

@@ -136,7 +136,7 @@ COMPANIES = {
         "WEG S.A.",
         "WEGE3",
         "84.429.695/0001-11",
-        "Máquinas e equipamentos",
+        "Bens Industriais › Máquinas e Equipamentos",
         data=_WEG_DATA,
         yearly=_WEG_YEARLY,
         consulted=date(2026, 12, 16),

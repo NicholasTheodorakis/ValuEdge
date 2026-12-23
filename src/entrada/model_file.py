@@ -7,7 +7,7 @@ from zipfile import BadZipFile
 import openpyxl
 from openpyxl.utils.exceptions import InvalidFileException
 
-from src.config import MODEL_PATH
+from src.config import MODEL_PATH, MODEL_VERSION
 
 OTHER_FORMAT = (
     "Esta planilha não está no formato do modelo Valuedge. "
@@ -45,7 +45,7 @@ def find_problem(data: bytes) -> str | None:
     if changed:
         listed = ", ".join(changed[:5]) + (" e outras" if len(changed) > 5 else "")
         return (
-            f"{len(changed)} fórmula(s) estão diferentes do modelo {MODEL_PATH.stem[-4:]}: {listed}. "
+            f"{len(changed)} fórmula(s) estão diferentes do modelo {MODEL_VERSION}: {listed}. "
             "Copie os dados para um modelo em branco atualizado e anexe de novo."
         )
     return None

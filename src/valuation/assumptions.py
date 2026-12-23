@@ -58,7 +58,6 @@ WACC_ITEMS = (
 )
 TAX_ITEMS = (
     Single("Empresa", "C24", "Alíquota no ano 1 (%)"),
-    Single("Empresa", "C13", "Alíquota de longo prazo (%)"),
 )
 TERMINAL_ITEMS = (
     Single("DCF", "C5", "Crescimento na perpetuidade (%)"),
@@ -132,25 +131,22 @@ def log_entries(
         if item.cell in changes.get(item.sheet, {}):
             value = format_value(changes[item.sheet][item.cell], item.percent)
             entries.append((item.name.removesuffix(" (%)"), "Todos", "—", value))
+    why, source = _as_text(reason) or "PENDENTE", _as_text(reference) or "PENDENTE"
+    return write_log(workbook, [(*entry, why, source) for entry in entries], today)
+
+
+def write_log(workbook: Workbook, entries: list[tuple[str, ...]], today: date) -> Inputs:
+    """Acrescenta linhas (premissa, cenário, anos, valor, justificativa, fonte) à LogPremissas."""
     if not entries:
         return {}
-
     log = workbook["LogPremissas"]
     last_used = max((r for r in LOG_ROWS if log[f"C{r}"].value is not None), default=6)
     if last_used + len(entries) > LOG_ROWS[-1]:
         raise ValueError("A aba LogPremissas está cheia. Baixe a planilha e arquive os registros.")
     cells: dict[str, CellValue] = {}
-    for row, (name, scenario, years, value) in enumerate(entries, start=last_used + 1):
-        content = (
-            today.strftime("%d/%m/%Y"),
-            name,
-            scenario,
-            years,
-            value,
-            _as_text(reason) or "PENDENTE",
-            _as_text(reference) or "PENDENTE",
-            workbook["Empresa"]["C23"].value or "Analista",
-        )
+    analyst = workbook["Empresa"]["C23"].value or "Analista"
+    for row, entry in enumerate(entries, start=last_used + 1):
+        content = (today.strftime("%d/%m/%Y"), *map(_as_text, entry), analyst)
         cells |= {f"{column}{row}": item for column, item in zip("BCDEFGHI", content)}
     return {"LogPremissas": cells}
 

@@ -8,8 +8,17 @@ from openpyxl.workbook import Workbook
 
 from src.checagens.checks import read_checks
 from src.config import MODEL_PATH
+from src.entrada.example_company import build_inputs
 from src.excel.recalculate import recalculate, recalculate_many
 from src.excel.writer import Inputs, write_inputs
+
+
+def example_inputs(**changes: dict) -> Inputs:
+    """Empresa fictícia com as células pedidas trocadas: example_inputs(Empresa={"C14": 0})."""
+    inputs = build_inputs()
+    for sheet, cells in changes.items():
+        inputs.setdefault(sheet, {}).update(cells)
+    return inputs
 
 
 def recalculated(inputs: Inputs, folder: Path, model: Path = MODEL_PATH) -> Workbook:
@@ -42,6 +51,23 @@ def formula_errors(book: Workbook) -> list[str]:
         for cell in row
         if cell.data_type == "e"
     ]
+
+
+def version_changes(old: Path, new: Path, folder: Path) -> set[str]:
+    """Células que mudam de uma versão do modelo para a outra, com a mesma empresa fictícia."""
+    inputs = build_inputs()
+    # A versão antiga fica sem os campos da ficha (linha 44 em diante), que só existem desde a v1.10.
+    # Preenchê-los nela faria as linhas novas parecerem diferenças.
+    form = {cell for cell in inputs["Empresa"] if int(cell[1:]) >= 44}
+    old_inputs = inputs | {"Empresa": {c: v for c, v in inputs["Empresa"].items() if c not in form}}
+    filled = [
+        write_inputs(old, folder / "antes.xlsx", old_inputs),
+        write_inputs(new, folder / "depois.xlsx", inputs),
+    ]
+    before, after = (
+        openpyxl.load_workbook(copy, data_only=True) for copy in recalculate_many(filled, folder / "leitura")
+    )
+    return differences(before, after)
 
 
 def differences(before: Workbook, after: Workbook) -> set[str]:

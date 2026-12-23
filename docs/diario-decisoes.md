@@ -2,6 +2,24 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 22/12/2026 — Ficha de critérios, parte A, e modelo v1.10
+
+- **O que é:** aba nova no painel, a primeira a preencher. Cada campo traz um valor sugerido e a origem dele (planilha, CVM, última ficha da mesma empresa, padrão do setor ou padrão do modelo). O valuation não roda enquanto a ficha não for confirmada.
+- **Sem palpite:** sem fonte, o campo fica pendente. Na empresa fechada, o regime tributário e a alíquota são sempre perguntados: o programa não supõe Lucro Real nem 34%.
+- **Só a parte A.** A parte B (itens da dívida nas notas, ajustes do EBITDA, contas duvidosas, normalização do dono) depende da leitura dos arquivos pela IA e fica na Fase 3, como no roteiro.
+- **Modelo v1.10** (script `modelo/scripts/criar_v1_10.py`), com campos novos em `Empresa!B44:D54`; nenhuma célula mudou de lugar:
+  - finalidade, confidencialidade, documentos disponíveis e data da confirmação;
+  - critério do EBITDA: no reportado, os ajustes de itens não recorrentes deixam de ser somados no EBITDA e no EBIT;
+  - período dos múltiplos: LTM ou último exercício, em Comps, Transacoes e nos múltiplos implícitos do DCF. A dívida líquida continua a da data-base;
+  - checagem 22, "Ficha de critérios completa e confirmada pelo analista".
+- **Registro:** a primeira confirmação grava todos os critérios na LogPremissas; as seguintes, só o que mudou. Mudança sem justificativa fica PENDENTE.
+- **Memória:** a próxima ficha da mesma empresa vem com as últimas escolhas. Data-base, último exercício e documentos não são lembrados, porque mudam a cada valuation. Empresa confidencial fica em `clientes/<empresa>/ficha.json`; as demais, em `dados/fichas/`. As duas pastas estão fora do Git.
+- **Cenário:** o botão no alto do painel muda só a tela. O cenário da planilha entregue é o da ficha.
+- **Setores:** `config/setores.csv`, editável no Excel, com a sugestão de IFRS 16 (pré no varejo, pós nos demais). O site da B3 não permite coleta automática. A lista foi escrita de conhecimento geral, sem conferência na fonte: **os nomes precisam ser conferidos no site da B3.**
+- **Conferência:** com EBITDA ajustado e LTM, nenhum número muda da v1.9 para a v1.10 (R$ 18,21). Em cinco casos, 1.968 de 1.968 fórmulas iguais no Excel e no LibreOffice, sem erro. Gráfico idêntico.
+- **LibreOffice bloqueado:** durante os testes, o Windows recusou abri-lo algumas vezes ("Acesso negado") e voltou ao normal sozinho. Suspeita, não confirmada: o antivírus 360. O painel agora explica o que fazer.
+- Planilhas preenchidas na v1.9 precisam ser copiadas para a v1.10.
+
 ## 22/12/2026 — Modelo v1.9: benefício fiscal da dívida só no Lucro Real
 
 - **Decisão do Nicholas:** no Lucro Presumido e no Simples, o WACC sai sem o benefício fiscal da dívida. Nesses regimes o imposto é calculado sobre a receita, então os juros não o reduzem.

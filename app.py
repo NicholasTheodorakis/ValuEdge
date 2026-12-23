@@ -2,6 +2,7 @@
 
 import re
 from datetime import date
+from functools import partial
 from io import BytesIO
 
 import openpyxl
@@ -16,7 +17,9 @@ from src.entrada.example_company import build_inputs
 from src.entrada.model_file import find_problem
 from src.entrada.public_company import COMPANIES, LAST_YEAR, fill, latest_quarter, open_items
 from src.excel.writer import Inputs
-from src.interface import football_field, statements
+from src.ficha.fields import Suggester, Values, confirmed_on, criteria_entries, read_values, to_inputs
+from src.ficha.memory import CriteriaMemory
+from src.interface import criteria_form, football_field, statements
 from src.interface.formatting import markdown, number, per_share, percent, shown_value, thousands_to_text
 from src.valuation.assumptions import (
     DRIVERS,
@@ -30,6 +33,7 @@ from src.valuation.assumptions import (
     from_display,
     log_entries,
     to_display,
+    write_log,
 )
 from src.valuation.results import (
     Results,
@@ -48,6 +52,7 @@ STATUS_LABELS = {
     "PENDENTE": "🕓 Pendente",
     NO_DATA: "➖ Sem dados",
 }
+FORM_CHECK = 22  # ficha de critérios completa e confirmada
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 state = st.session_state
@@ -73,13 +78,19 @@ def upload_problem(data: bytes) -> str | None:
 
 
 @st.cache_resource(show_spinner="Calculando…", max_entries=10)
-def calculated(data: bytes) -> Workbook:
-    return recalculated_workbook(data)
+def calculated(data: bytes, scenario: int) -> Workbook:
+    """Cópia de leitura no cenário que está na tela; a planilha entregue não muda."""
+    return recalculated_workbook(apply_inputs(data, {"Empresa": {"C19": scenario}}))
 
 
 @st.cache_resource(show_spinner=False, max_entries=10)
 def with_formulas(data: bytes) -> Workbook:
     return openpyxl.load_workbook(BytesIO(data))
+
+
+@st.cache_resource(show_spinner=False)
+def model_defaults() -> Values:
+    return read_values(openpyxl.load_workbook(MODEL_PATH))
 
 
 def use_file(source: str, data: bytes) -> None:
@@ -127,7 +138,10 @@ def sidebar() -> bool:
             "Baixar modelo em branco", MODEL_PATH.read_bytes(), MODEL_PATH.name, XLSX, width="stretch"
         )
         st.divider()
-        st.caption("Use só dados públicos ou fictícios. Nunca anexe material confidencial.")
+        st.caption(
+            "Os dados ficam só neste computador. Empresa real de cliente: marque a finalidade "
+            "**Cliente** na ficha de critérios."
+        )
         st.caption("**Este programa não faz recomendação de investimento.**")
     return ready
 
@@ -140,19 +154,58 @@ def header(book: Workbook, results: Results) -> None:
     reference = sheet["C11"].value
     company.header(str(sheet["C4"].value or "Empresa sem nome"), anchor=False)
     details = ["Empresa fechada" if is_closed(book) else str(sheet["C5"].value or "")]
+    if sheet["C46"].value == 1:
+        details.append("confidencial")
     if hasattr(reference, "strftime"):
         details.append(f"data-base {reference:%d/%m/%Y}")
     company.caption(" · ".join(item for item in details if item))
-
-    if "scenario" not in state:
-        state.scenario = SCENARIOS[int(sheet["C19"].value or 1) - 1]
-    info.segmented_control(
-        "Cenário ativo", SCENARIOS, key="scenario", on_change=change_scenario, required=True
-    )
+    info.segmented_control("Cenário na tela", SCENARIOS, key="scenario", required=True)
 
 
-def change_scenario() -> None:
-    save({"Empresa": {"C19": SCENARIOS.index(state.scenario) + 1}})
+# ---------- Ficha de critérios ----------
+
+def criteria_tab(inputs_book: Workbook, results: Results, just_confirmed: bool) -> None:
+    memory, recalled = CriteriaMemory(), {}
+
+    def recall(cnpj: str | None, name: str | None) -> tuple[Values, date] | None:
+        if (cnpj, name) not in recalled:
+            recalled[cnpj, name] = memory.load(cnpj, name)
+        return recalled[cnpj, name]
+
+    from_cvm = str(state.source).startswith("cvm:")
+    suggester = Suggester(inputs_book, model_defaults(), from_cvm, recall)
+    answer = partial(show_confirmed, results) if just_confirmed else None
+    submission = criteria_form.render(suggester, state.version, answer)
+    if submission is None:
+        return
+    today = date.today()
+    before = suggester.stored if suggester.confirmed else None
+    entries = [
+        (name, "Todos", "—", value, reason, origin)
+        for name, value, reason, origin in criteria_entries(
+            before, submission.values, submission.suggestions, submission.reason
+        )
+    ]
+    try:
+        save(to_inputs(submission.values, today) | write_log(inputs_book, entries, today))
+    except ValueError as error:
+        st.error(str(error))
+        return
+    if state.source != "example":  # a empresa fictícia abre sempre igual
+        memory.save(submission.values, today)
+    state.version += 1
+    state.previous = results.valuation
+    state.criteria_confirmed = True
+    st.rerun()
+
+
+def show_confirmed(results: Results) -> None:
+    """Resposta ao clique em Confirmar: o novo resultado ou o que ainda falta."""
+    if results.valuation is None:
+        st.success("Ficha confirmada.", icon="✅")
+        blocked(results)
+    else:
+        show_effect(results, "Ficha confirmada. ")
 
 
 def blocked(results: Results) -> None:
@@ -174,7 +227,7 @@ def result_tab(book: Workbook, results: Results) -> None:
             "na aba Checagens.",
             icon="🕓",
         )
-    headline(valuation)
+    headline(book, valuation)
     unit = "equity value total" if valuation.closed else "valor por ação"
 
     chart_column, bridge_column = st.columns([2, 1], gap="medium")
@@ -194,7 +247,7 @@ def result_tab(book: Workbook, results: Results) -> None:
     st.dataframe(statements.sensitivity(book, valuation.closed), hide_index=True, width="stretch")
 
 
-def headline(valuation: Valuation) -> None:
+def headline(book: Workbook, valuation: Valuation) -> None:
     delta = None
     if valuation.upside is not None and valuation.price:
         delta = markdown(f"{percent(valuation.upside)} vs. {per_share(valuation.price)}")
@@ -215,9 +268,16 @@ def headline(valuation: Valuation) -> None:
         "EV/EBITDA implícito",
         f"{number(multiple, 1)}x" if multiple is not None else "n.d.",
         border=True,
-        help="Enterprise Value do DCF dividido pelo EBITDA ajustado LTM.",
+        help=f"Enterprise Value do DCF dividido pelo EBITDA {ebitda_basis(book)}.",
     )
     next(columns).metric("WACC", percent(valuation.wacc), border=True)
+
+
+def ebitda_basis(book: Workbook) -> str:
+    """'ajustado LTM' ou, conforme a ficha, 'reportado de 2025'."""
+    sheet = book["Empresa"]
+    criterion = "reportado" if sheet["C47"].value == 0 else "ajustado"
+    return f"{criterion} de {sheet['C10'].value}" if sheet["C48"].value == 0 else f"{criterion} LTM"
 
 
 def bridge(book: Workbook, valuation: Valuation) -> pd.DataFrame:
@@ -263,7 +323,12 @@ def assumptions_tab(book: Workbook, inputs_book: Workbook, results: Results) -> 
             st.subheader("WACC", anchor=False)
             single_inputs(inputs_book, WACC_ITEMS, wanted)
             st.subheader("Imposto", anchor=False)
-            st.caption("Sobe em linha reta do ano 1 até a de longo prazo no ano 5.")
+            long_term = inputs_book["Empresa"]["C13"].value
+            target = percent(long_term) if isinstance(long_term, (int, float)) else "a preencher"
+            st.caption(
+                f"Sobe em linha reta do ano 1 até a alíquota de longo prazo no ano 5 ({target}, na "
+                "ficha de critérios). Vazia = a de longo prazo em todos os anos."
+            )
             single_inputs(inputs_book, TAX_ITEMS, wanted)
         with terminal_column:
             st.subheader("Valor terminal", anchor=False)
@@ -272,16 +337,6 @@ def assumptions_tab(book: Workbook, inputs_book: Workbook, results: Results) -> 
             current = int(inputs_book["DCF"]["C7"].value or 1) - 1
             method = st.selectbox("Método", methods, index=current)
             wanted["DCF"]["C7"] = methods.index(method) + 1
-            criteria = ("Pós-IFRS 16", "Pré-IFRS 16")
-            post = inputs_book["Empresa"]["C14"].value == 1
-            chosen = st.selectbox(
-                "Critério de arrendamentos",
-                criteria,
-                index=0 if post else 1,
-                help="Ao trocar, revise a margem EBITDA e a D&A: elas precisam estar no mesmo critério. "
-                "Os novos arrendamentos só contam no pós-IFRS 16.",
-            )
-            wanted["Empresa"]["C14"] = 1 if chosen == criteria[0] else 0
 
         st.subheader("Por que você mudou?", anchor=False)
         reason = st.text_input("Justificativa", placeholder="Ex.: crescimento em linha com o setor")
@@ -299,23 +354,24 @@ def assumptions_tab(book: Workbook, inputs_book: Workbook, results: Results) -> 
             st.error(str(error))
             return
         state.version += 1
-        state.previous = results.valuation.shown_value if results.valuation else None
+        state.previous = results.valuation
         state.just_calculated = True
         st.rerun()
     if state.pop("just_calculated", False):
         show_effect(results)
 
 
-def show_effect(results: Results) -> None:
-    """Mostra, abaixo do botão, o que a mudança fez com o resultado."""
+def show_effect(results: Results, prefix: str = "") -> None:
+    """Mostra o que a mudança fez com o resultado."""
     if results.valuation is None:
         blocked(results)
         return
     closed = results.valuation.closed
     name = "Equity value total" if closed else "Valor por ação"
-    text = f"**{name}: {shown_value(results.valuation.shown_value, closed)}**"
-    if state.previous is not None:
-        text += f" (antes: {shown_value(state.previous, closed)})"
+    text = f"{prefix}**{name}: {shown_value(results.valuation.shown_value, closed)}**"
+    # Valor por ação e equity value total não se comparam: só mostra o anterior do mesmo tipo.
+    if state.previous is not None and state.previous.closed == closed:
+        text += f" (antes: {shown_value(state.previous.shown_value, closed)})"
     st.success(markdown(f"{text}. Detalhes na aba Resultado."), icon="✅")
 
 
@@ -330,7 +386,10 @@ def scenario_editor(book: Workbook, inputs_book: Workbook, offset: int) -> dict:
             to_display(sheet[f"{column}{driver.row + offset}"].value, driver.percent)
             for column in YEAR_COLUMNS
         ]
-        rows.append([driver.label, *past, *future])
+        label = driver.label
+        if inputs_book["Empresa"]["C47"].value == 0:
+            label = label.replace("ajustada", "reportada")
+        rows.append([label, *past, *future])
     average_years = sheet["C4"].value or "histórica:"
     past_names = [f"Média {average_years} {'ano' if average_years == 1 else 'anos'}", "Último ano"]
     numeric = {
@@ -395,6 +454,8 @@ def action_text(check: Check) -> str:
         return ""
     if check.status == NO_DATA:
         return "Não se aplica: a empresa não tem o documento."
+    if check.number == FORM_CHECK:
+        return "Preencha e confirme na aba Ficha de critérios."
     if check.number in MANUAL_CHECKS:
         return "Marque abaixo depois de conferir."
     return check.action
@@ -446,19 +507,27 @@ def main() -> None:
             "Para conhecer o painel antes, escolha a **empresa fictícia**."
         )
         return
+    inputs_book = with_formulas(state.data)
+    delivered = int(inputs_book["Empresa"]["C19"].value or 1)
+    if "scenario" not in state:
+        state.scenario = SCENARIOS[delivered - 1]
     try:
-        book = calculated(state.data)
+        book = calculated(state.data, SCENARIOS.index(state.scenario) + 1)
     except (RuntimeError, OSError) as error:
         st.error(f"Não consegui calcular a planilha. {error}")
         return
-    inputs_book = with_formulas(state.data)
     results = read_results(book)
     header(book, results)
 
     problems = sum(check.status not in ("OK", "PENDENTE", NO_DATA) for check in results.checks)
-    result, assumptions, data, checks = st.tabs(
-        ["Resultado", "Premissas", "Demonstrações", f"Checagens ({problems})" if problems else "Checagens"]
-    )
+    names = [
+        "Ficha de critérios", "Resultado", "Premissas", "Demonstrações",
+        f"Checagens ({problems})" if problems else "Checagens",
+    ]
+    confirmed = confirmed_on(inputs_book) is not None
+    criteria, result, assumptions, data, checks = st.tabs(names, default=names[1 if confirmed else 0])
+    with criteria:
+        criteria_tab(inputs_book, results, state.pop("criteria_confirmed", False))
     with result:
         result_tab(book, results)
     with assumptions:
@@ -477,6 +546,11 @@ def main() -> None:
         type="primary",
         width="stretch",
     )
+    if SCENARIOS.index(state.scenario) + 1 != delivered:
+        st.sidebar.caption(
+            f"A planilha sai no cenário **{SCENARIOS[delivered - 1]}**, o da ficha de critérios. "
+            f"Na tela, você está vendo o {state.scenario.lower()}."
+        )
 
 
 main()

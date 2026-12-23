@@ -6,6 +6,7 @@ import openpyxl
 import pytest
 
 from src.config import MODEL_PATH
+from src.excel.recalculate import recalculate
 from src.excel.writer import write_inputs
 from src.entrada.example_company import build_inputs
 
@@ -39,3 +40,12 @@ def test_all_formulas_survive(tmp_path: Path) -> None:
     }
     assert len(formulas) > 1_500
     assert all(after[sheet][cell].value == text for (sheet, cell), text in formulas.items())
+
+
+def test_blocked_libreoffice_gets_a_clear_message(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def denied(*args: object, **kwargs: object) -> None:
+        raise PermissionError(5, "Acesso negado")
+
+    monkeypatch.setattr("src.excel.recalculate.subprocess.run", denied)
+    with pytest.raises(RuntimeError, match="espere alguns segundos"):
+        recalculate(MODEL_PATH, tmp_path)
