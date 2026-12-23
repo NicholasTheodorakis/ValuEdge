@@ -10,6 +10,7 @@ import pytest
 from openpyxl.workbook import Workbook
 
 from src.config import MODEL_PATH
+from src.entrada.example_company import build_inputs_without_balance
 from src.excel.writer import Inputs
 from src.ficha.fields import (
     CLOSED,
@@ -22,6 +23,7 @@ from src.ficha.fields import (
     read_values,
     sectors,
     to_inputs,
+    working_capital_facts,
 )
 from src.ficha.memory import CriteriaMemory
 from src.valuation.assumptions import write_log
@@ -39,7 +41,7 @@ def _book(inputs: Inputs) -> Workbook:
 
 def _fill(suggester: Suggester, **chosen: object) -> tuple[Values, dict[str, Suggestion]]:
     """Percorre a ficha como a tela: aceita a sugestão, menos no que o analista escolheu."""
-    values: Values = {}
+    values: Values = dict(suggester.facts)
     suggestions = {}
     for field in FIELDS:
         suggestions[field.key] = suggester.suggest(field, values)
@@ -135,7 +137,10 @@ def test_confirmed_form_is_written_and_read_back(unconfirmed: Workbook) -> None:
     suggester = Suggester(saved, read_values(MODEL))
     assert suggester.confirmed == TODAY
     again, suggestions = _fill(suggester)
-    assert again == values | {"ticker": None}  # fechada não tem ticker
+    # Volta tudo o que se aplica à empresa: fechada não tem ticker, com balanço não há prazos médios.
+    applied = {field.key for field in FIELDS if field.applies(values)}
+    assert {key: again[key] for key in applied} == {key: values[key] for key in applied}
+    assert all(again[key] is None for key in set(again) - applied)
     assert suggestions["regime"] == Suggestion("Lucro Presumido", "ficha confirmada em 23/12/2026")
 
 
@@ -151,6 +156,65 @@ def test_text_never_becomes_a_formula(unconfirmed: Workbook) -> None:
     entries = [(n, "Todos", "—", v, w, s) for n, v, w, s in criteria_entries(None, values, suggestions, "=2")]
     log = write_log(unconfirmed, entries, TODAY)["LogPremissas"]
     assert not any(str(value).startswith("=") for value in log.values())
+
+
+# ---------- Empresa sem balanço ----------
+
+def _without_balance(**facts: object) -> Suggester:
+    inputs = build_inputs_without_balance()
+    inputs["Empresa"] |= {"C35": None, "C36": None, "C40": "Lucro Presumido", "C13": 0.2, "C49": None, "C52": None}
+    return Suggester(_book(inputs), read_values(MODEL), facts=facts)
+
+
+def test_cash_and_debt_alone_are_not_a_balance_sheet() -> None:
+    values, suggestions = _fill(_without_balance())
+    found = {key: suggestions[key].value for key in ("has_balance", "has_cash_flow", "has_cash_book")}
+    assert found == {"has_balance": 0, "has_cash_flow": 0, "has_cash_book": 1}
+    assert problems(values) == {}  # o giro vem do fluxo de caixa: nada mais a perguntar
+    cells = to_inputs(values, TODAY)["Empresa"]
+    assert (cells["C35"], cells["C52"], cells["C57"]) == (0, 1, None)
+
+
+def test_average_terms_are_asked_when_there_is_no_cash_book() -> None:
+    suggester = _without_balance()
+    values, suggestions = _fill(suggester, has_cash_book=0)
+    assert suggestions["receivable_days"] == Suggestion(54, "ano 1 das Premissas, cenário base")
+    assert suggestions["other_share"].value == -0.02
+    suggester.forecast = dict.fromkeys(suggester.forecast)
+    values, _ = _fill(suggester, has_cash_book=0)
+    assert set(problems(values)) == {"receivable_days", "inventory_days", "payable_days", "other_share"}
+    # Com os saldos digitados na aba BP, os prazos não são pedidos.
+    values, _ = _fill(_without_balance(typed_balances=True), has_cash_book=0)
+    assert problems(values) == {}
+
+
+def test_late_balances_become_a_question() -> None:
+    values, _ = _fill(_without_balance(payroll_overdue=True, payroll_days=117, normal_days=60))
+    assert set(problems(values)) == {"payroll_overdue_as"}
+    cells = to_inputs(values | {"payroll_overdue_as": 0}, TODAY)["Empresa"]
+    assert (cells["C61"], cells["C62"]) == (0, None)
+
+
+def test_what_was_supplied_goes_to_the_log() -> None:
+    values, suggestions = _fill(_without_balance(), has_current_year=0)
+    logged = {name: value for name, value, _, _ in criteria_entries(None, values, suggestions, "")}
+    assert logged["Capital de giro do último exercício"] == "Reconstruído: competência (DRE) − caixa, acumulado"
+    assert logged["Caixa e dívida na data-base"] == "Informados pelo analista"
+    assert logged["LTM"] == "Último exercício completo"
+    # Depois, só entra o que mudou.
+    changed = criteria_entries(values, values | {"has_cash_book": 0, "typed_balances": True}, suggestions, "x")
+    assert [row[:2] for row in changed] == [
+        ("Fluxo de caixa disponível", "Não"),
+        ("Capital de giro do último exercício", "Saldos digitados pelo analista"),
+    ]
+
+
+def test_facts_come_from_the_recalculated_sheet() -> None:
+    recalculated = openpyxl.Workbook()
+    sheet = recalculated.create_sheet("FluxoCaixa")
+    sheet["C9"], sheet["H43"], sheet["H44"] = 60, 117.0, 12.0
+    facts = working_capital_facts(_book(build_inputs_without_balance()), recalculated)
+    assert (facts["payroll_overdue"], facts["taxes_overdue"], facts["typed_balances"]) == (True, False, False)
 
 
 # ---------- Memória ----------

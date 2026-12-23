@@ -2,6 +2,21 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 22/12/2026 — Modelo v1.11: capital de giro sem balanço e informação reduzida
+
+- **Pedido do Nicholas (opção A):** sem balanço, o programa reconstrói o capital de giro por DRE − caixa, em vez de parar e pedir os saldos.
+- **Como funciona:** aba nova `FluxoCaixa`. O analista digita, por conta, a competência (DRE) e o caixa (recebimentos e pagamentos). O saldo é a diferença acumulada: clientes, fornecedores, salários, impostos, IR/CSLL e outros. Tudo em fórmula.
+- **Prova:** a competência precisa somar o EBITDA da DRE, e a DFC montada com o giro reconstruído precisa fechar com o caixa informado em todos os anos. Se não fechar, a checagem 23 dá ERRO e o valuation não sai. Nada é ajustado em silêncio.
+- **Limite da prova:** ela não pega um saldo inicial errado, porque só confere variações. Por isso o programa pergunta se o fluxo de caixa cobre a empresa desde o início; se não cobrir, pede os saldos iniciais.
+- **SPEs e outras empresas:** linha própria para o que está na DRE e não passa pelo fluxo de caixa. Fica fora dos dois lados.
+- **Estoque:** sem balanço, estoque e fornecedores só saem somados. Se a empresa tiver a contagem de estoque, o programa separa os dois. O giro total e o valuation não mudam.
+- **Salários e impostos em atraso:** saldo acima de 60 dias de despesa vira pergunta na ficha (capital de giro ou dívida). Em Dívida, o saldo inteiro vai para a dívida líquida. O limite de 60 dias é uma escolha inicial do programa, editável em `FluxoCaixa!C9`.
+- **Sem fluxo de caixa:** prazos médios escolhidos na ficha. A sugestão são os prazos do ano 1 das Premissas, quando preenchidos. Saldos digitados na aba BP continuam valendo.
+- **Informação reduzida:** quando falta documento, o aviso aparece no subtítulo das abas de resultado, em `Empresa!D64` (lista do que foi suprido), na checagem 25, no painel e na LogPremissas.
+- **Conferência:** a empresa fictícia sem balanço chega ao mesmo giro (R$ 21.000 mil) e ao mesmo equity value (R$ 182.139 mil) da versão com balanço, pelos três caminhos: fluxo de caixa, prazos médios e saldos digitados. Com balanço, nenhum número muda da v1.10 para a v1.11. Em seis casos, 2.142 de 2.142 fórmulas iguais no Excel e no LibreOffice, sem erro. Gráfico idêntico.
+- Só dados fictícios. **Falta testar com um caso real**, que o Nicholas escolhe e autoriza.
+- Planilhas preenchidas em versões anteriores precisam ser copiadas para a v1.11.
+
 ## 22/12/2026 — Ficha de critérios, parte A, e modelo v1.10
 
 - **O que é:** aba nova no painel, a primeira a preencher. Cada campo traz um valor sugerido e a origem dele (planilha, CVM, última ficha da mesma empresa, padrão do setor ou padrão do modelo). O valuation não roda enquanto a ficha não for confirmada.

@@ -17,7 +17,15 @@ from src.entrada.example_company import build_inputs
 from src.entrada.model_file import find_problem
 from src.entrada.public_company import COMPANIES, LAST_YEAR, fill, latest_quarter, open_items
 from src.excel.writer import Inputs
-from src.ficha.fields import Suggester, Values, confirmed_on, criteria_entries, read_values, to_inputs
+from src.ficha.fields import (
+    Suggester,
+    Values,
+    confirmed_on,
+    criteria_entries,
+    read_values,
+    to_inputs,
+    working_capital_facts,
+)
 from src.ficha.memory import CriteriaMemory
 from src.interface import criteria_form, football_field, statements
 from src.interface.formatting import markdown, number, per_share, percent, shown_value, thousands_to_text
@@ -156,6 +164,8 @@ def header(book: Workbook, results: Results) -> None:
     details = ["Empresa fechada" if is_closed(book) else str(sheet["C5"].value or "")]
     if sheet["C46"].value == 1:
         details.append("confidencial")
+    if sheet["C64"].value == "Reduzida":
+        details.append("informação reduzida")
     if hasattr(reference, "strftime"):
         details.append(f"data-base {reference:%d/%m/%Y}")
     company.caption(" · ".join(item for item in details if item))
@@ -164,7 +174,7 @@ def header(book: Workbook, results: Results) -> None:
 
 # ---------- Ficha de critérios ----------
 
-def criteria_tab(inputs_book: Workbook, results: Results, just_confirmed: bool) -> None:
+def criteria_tab(book: Workbook, inputs_book: Workbook, results: Results, just_confirmed: bool) -> None:
     memory, recalled = CriteriaMemory(), {}
 
     def recall(cnpj: str | None, name: str | None) -> tuple[Values, date] | None:
@@ -173,7 +183,8 @@ def criteria_tab(inputs_book: Workbook, results: Results, just_confirmed: bool) 
         return recalled[cnpj, name]
 
     from_cvm = str(state.source).startswith("cvm:")
-    suggester = Suggester(inputs_book, model_defaults(), from_cvm, recall)
+    facts = working_capital_facts(inputs_book, book)
+    suggester = Suggester(inputs_book, model_defaults(), from_cvm, recall, facts)
     answer = partial(show_confirmed, results) if just_confirmed else None
     submission = criteria_form.render(suggester, state.version, answer)
     if submission is None:
@@ -227,6 +238,7 @@ def result_tab(book: Workbook, results: Results) -> None:
             "na aba Checagens.",
             icon="🕓",
         )
+    reduced_information(book)
     headline(book, valuation)
     unit = "equity value total" if valuation.closed else "valor por ação"
 
@@ -245,6 +257,13 @@ def result_tab(book: Workbook, results: Results) -> None:
     st.subheader("Sensibilidade", anchor=False)
     st.caption(f"{unit.capitalize()} conforme o WACC e o crescimento na perpetuidade (g)")
     st.dataframe(statements.sensitivity(book, valuation.closed), hide_index=True, width="stretch")
+
+
+def reduced_information(book: Workbook) -> None:
+    """Aviso obrigatório quando faltou documento, com a lista do que foi suprido."""
+    sheet = book["Empresa"]
+    if sheet["C64"].value == "Reduzida":
+        st.warning(f"**Informação reduzida.** {str(sheet['D64'].value).strip()}", icon="⚠️")
 
 
 def headline(book: Workbook, valuation: Valuation) -> None:
@@ -429,11 +448,12 @@ def single_inputs(inputs_book: Workbook, items: tuple[Single, ...], wanted: Inpu
 # ---------- Demonstrações e checagens ----------
 
 def statements_tab(book: Workbook, inputs_book: Workbook) -> None:
+    sheets = statements.available(book)
     choice = st.segmented_control(
-        "Demonstração", list(statements.SHEETS), default="DRE", required=True, label_visibility="collapsed"
+        "Demonstração", list(sheets), default="DRE", required=True, label_visibility="collapsed"
     )
     hide_empty = st.toggle("Esconder linhas sem valor", value=True)
-    data = statements.statement(book, inputs_book, statements.SHEETS[choice], hide_empty)
+    data = statements.statement(book, inputs_book, sheets[choice], hide_empty)
     # Largura fixa: numa coluna estreita, o começo de um número grande some.
     config = {
         name: st.column_config.TextColumn(alignment="right", width=115) for name in data.columns[1:]
@@ -527,7 +547,7 @@ def main() -> None:
     confirmed = confirmed_on(inputs_book) is not None
     criteria, result, assumptions, data, checks = st.tabs(names, default=names[1 if confirmed else 0])
     with criteria:
-        criteria_tab(inputs_book, results, state.pop("criteria_confirmed", False))
+        criteria_tab(book, inputs_book, results, state.pop("criteria_confirmed", False))
     with result:
         result_tab(book, results)
     with assumptions:

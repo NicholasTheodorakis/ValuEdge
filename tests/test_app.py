@@ -8,7 +8,7 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from src.config import MODEL_PATH, ROOT
-from src.entrada.example_company import build_inputs
+from src.entrada.example_company import build_inputs, build_inputs_without_balance
 from src.entrada.model_file import find_problem
 from src.interface.formatting import like_excel, number, percent, thousands_to_text
 from src.valuation.results import apply_inputs
@@ -124,6 +124,20 @@ def test_changing_a_confirmed_criterion_recalculates_and_logs_it() -> None:
     assert saved["LogPremissas"]["C8"].value is None  # só o que mudou
 
 
+def test_company_without_balance_shows_the_reduced_information_warning() -> None:
+    app = _run(apply_inputs(MODEL_PATH.read_bytes(), build_inputs_without_balance()))
+    assert not app.exception
+    assert "182,1" in _metric(app, "Equity value total (DCF)")  # o mesmo da empresa com balanço
+    assert any("Informação reduzida" in item.value and "DRE − caixa" in item.value for item in app.warning)
+    assert any("Reconstruído conta a conta" in item.value for item in app.caption)
+    view = next(item for item in app.segmented_control if item.label == "Demonstração")
+    view.set_value("Reconstrução do giro").run()
+    assert not app.exception
+    tables = [item.value.set_index("R$ mil") for item in app.dataframe if "R$ mil" in item.value]
+    rebuilt = next(table for table in tables if "Capital de giro reconstruído" in table.index)
+    assert rebuilt.loc["Capital de giro reconstruído", "2025"] == "21.000"
+
+
 def test_upload_shows_the_attached_company() -> None:
     app = _run()
     app.radio[0].set_value("Anexar planilha").run()
@@ -158,7 +172,9 @@ def test_missing_document_is_shown_without_blocking() -> None:
     row = checks[checks["Checagem"] == "Caixa final da DFC = caixa do balanço"].iloc[0]
     assert row["Status"] == "➖ Sem dados"
     assert "não tem o documento" in row["O que fazer"]
-    assert "Checagens" in [tab.label for tab in app.tabs]  # sem contar como problema
+    # Sem a DFC, só o alerta de informação reduzida conta; a checagem sem dados, não.
+    assert "Checagens (1)" in [tab.label for tab in app.tabs]
+    assert any("Informação reduzida" in item.value for item in app.warning)
 
 
 def test_closed_company_shows_only_the_total_equity_value() -> None:

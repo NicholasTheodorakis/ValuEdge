@@ -35,8 +35,14 @@ def find_problem(data: bytes) -> str | None:
     except (BadZipFile, InvalidFileException, KeyError, ValueError, OSError):
         return "Não consegui abrir este arquivo. Confira se é uma planilha .xlsx sem senha."
     formulas = _model_formulas()
-    if not {sheet for sheet, _ in formulas} <= set(workbook.sheetnames):
-        return OTHER_FORMAT
+    expected, found = {sheet for sheet, _ in formulas}, set(workbook.sheetnames)
+    if not expected <= found:
+        if len(expected & found) < len(expected) - 3:
+            return OTHER_FORMAT
+        return (
+            f"Esta planilha é de uma versão antiga do modelo (a atual é a {MODEL_VERSION}). "
+            "Copie os dados para um modelo em branco atualizado e anexe de novo."
+        )
     changed = [
         f"{sheet}!{cell}"
         for (sheet, cell), formula in formulas.items()

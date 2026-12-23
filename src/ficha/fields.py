@@ -26,6 +26,7 @@ MODEL_DEFAULT = "padrão do modelo"
 FROM_FILE = "planilha"
 FROM_CVM = "CVM"
 SECTOR_DEFAULT = "padrão do setor"
+EMPTY = "(vazio)"
 MISSING = "sem sugestão: o analista precisa preencher"
 
 Values = dict[str, CellValue]
@@ -48,17 +49,21 @@ class Field:
     criterion: bool = True  # False = identificação da empresa: não vai para a LogPremissas
     required: bool = True
     percent: bool = False
+    days: bool = False
+    can_be_negative: bool = False
     applies: Callable[[Values], bool] = lambda values: True
     help: str | None = None
 
     def text(self, value: CellValue) -> str:
         """Valor como o analista lê: 1 vira 'Pós-IFRS 16', 0,34 vira '34%'."""
         if value in (None, ""):
-            return "(vazio)"
+            return EMPTY
         if self.options:
             return self.options.get(value, str(value))
         if isinstance(value, date):
             return f"{value:%d/%m/%Y}"
+        if self.days:
+            return f"{value:g} dias".replace(".", ",")
         if self.percent:
             return f"{value * 100:.2f}".rstrip("0").rstrip(".").replace(".", ",") + "%"
         return str(value)
@@ -75,6 +80,22 @@ def _is_open(values: Values) -> bool:
 def _has_discount(values: Values) -> bool:
     """Empresa fechada, ou aberta com um desconto já digitado: nunca some sem o analista ver."""
     return _is_closed(values) or bool(values.get("liquidity_discount"))
+
+
+def _without_balance(values: Values) -> bool:
+    return values.get("has_balance") == 0
+
+
+def _uses_days(values: Values) -> bool:
+    """Sem balanço, sem fluxo de caixa e sem saldos digitados na aba BP: o giro sai dos prazos médios."""
+    return _without_balance(values) and values.get("has_cash_book") == 0 and not values.get("typed_balances")
+
+
+def _overdue(name: str) -> Callable[[Values], bool]:
+    """Saldo reconstruído acima do prazo normal: o analista diz se é giro ou dívida."""
+    return lambda values: (
+        _without_balance(values) and values.get("has_cash_book") == 1 and bool(values.get(f"{name}_overdue"))
+    )
 
 
 COMPANY_FIELDS = (
@@ -102,6 +123,36 @@ DOCUMENT_FIELDS = (
     Field("has_forecast", "C53", "Projeção da gestão", YES_NO),
     Field("has_current_year", "C54", "Realizado do ano corrente", YES_NO),
 )
+GIRO_OR_DEBT = {1: "Capital de giro", 0: "Dívida"}
+DEBT_HELP = (
+    "Em Dívida, o saldo inteiro sai do capital de giro e entra na dívida líquida. "
+    "Nesse caso, revise 'Outros itens de giro' nas Premissas: o histórico deixa de incluir esse saldo."
+)
+WORKING_CAPITAL_FIELDS = (
+    Field(
+        "receivable_days", "C57", "Prazo médio de recebimento (dias)", days=True, applies=_uses_days,
+        help="Contas a receber = receita × prazo ÷ dias do ano.",
+    ),
+    Field(
+        "inventory_days", "C58", "Prazo médio de estocagem (dias)", days=True, applies=_uses_days,
+        help="Sobre o CPV. Se a empresa não tiver estoque, digite 0.",
+    ),
+    Field("payable_days", "C59", "Prazo médio de pagamento (dias)", days=True, applies=_uses_days, help="Sobre o CPV."),
+    Field(
+        "other_share", "C60", "Outros itens de giro sobre a receita", percent=True, can_be_negative=True,
+        applies=_uses_days, help="Salários, impostos e outros, líquidos. Negativo = deve mais do que tem a receber.",
+    ),
+    Field(
+        "payroll_overdue_as", "C61", "Salários em atraso", GIRO_OR_DEBT, applies=_overdue("payroll"),
+        help=DEBT_HELP,
+    ),
+    Field(
+        "taxes_overdue_as", "C62", "Impostos em atraso", GIRO_OR_DEBT, applies=_overdue("taxes"),
+        help=DEBT_HELP,
+    ),
+)
+# Prazos já escolhidos para o ano 1 das Premissas, no cenário base.
+_FORECAST_CELLS = {"receivable_days": "E38", "inventory_days": "E44", "payable_days": "E50", "other_share": "E56"}
 CRITERIA_FIELDS = (
     Field("regime", "C40", "Regime tributário", {name: name for name in (REAL, PRESUMIDO, SIMPLES)}),
     Field(
@@ -127,7 +178,7 @@ CRITERIA_FIELDS = (
         help="O preço pago por empresa fechada já reflete a baixa liquidez.",
     ),
 )
-FIELDS = COMPANY_FIELDS + DOCUMENT_FIELDS + CRITERIA_FIELDS
+FIELDS = COMPANY_FIELDS + DOCUMENT_FIELDS + WORKING_CAPITAL_FIELDS + CRITERIA_FIELDS
 # O que muda a cada valuation vem dos arquivos, nunca da ficha anterior.
 _NEVER_REMEMBERED = {"last_year", "reference", *(field.key for field in DOCUMENT_FIELDS)}
 
@@ -168,10 +219,26 @@ def found_documents(workbook: Workbook) -> Values:
     declared_absent = workbook[SHEET]["C35"].value == 0  # saldos soltos não são um balanço
     return {
         "has_income": int(typed("DRE", "CDEFG", range(8, 31))),
-        "has_balance": int(not declared_absent and typed("BP", "GH", range(8, 60))),
-        "has_cash_flow": int(workbook[SHEET]["C36"].value != 0 and typed("DFC", "CDEFG", range(9, 41))),
+        # Caixa e dívida são digitados mesmo sem balanço; o que mostra que ele existe é o PL.
+        "has_balance": int(not declared_absent and typed("BP", "GH", range(53, 58))),
+        # Investimentos e financiamentos também servem ao fluxo de caixa; a DFC tem as variações do giro.
+        "has_cash_flow": int(workbook[SHEET]["C36"].value != 0 and typed("DFC", "CDEFG", range(15, 19))),
+        "has_cash_book": int(typed("FluxoCaixa", "CDEFGI", range(12, 30))),
         "has_current_year": int(typed("DRE", "I", range(8, 31))),
     }
+
+
+def working_capital_facts(workbook: Workbook, recalculated: Workbook) -> Values:
+    """O que a planilha já mostra sobre o giro sem balanço e decide quais perguntas aparecem."""
+    typed = any(workbook["BP"][cell].value is not None for cell in ("G10", "G11", "G30"))
+    by_days = any(workbook[SHEET][f"C{row}"].value is not None for row in range(57, 61))
+    cash_book = recalculated["FluxoCaixa"]
+    facts: Values = {"typed_balances": typed and not by_days, "normal_days": cash_book["C9"].value or 0}
+    for name, cell in (("payroll", "H43"), ("taxes", "H44")):
+        days = cash_book[cell].value
+        facts[f"{name}_days"] = days if isinstance(days, (int, float)) else 0
+        facts[f"{name}_overdue"] = facts[f"{name}_days"] > facts["normal_days"]
+    return facts
 
 
 class Suggester:
@@ -183,8 +250,11 @@ class Suggester:
         defaults: Values,
         from_cvm: bool = False,
         recall: Callable[[str | None, str | None], tuple[Values, date] | None] = lambda cnpj, name: None,
+        facts: Values | None = None,
     ) -> None:
-        self.stored = read_values(workbook)
+        self.facts = facts or {}
+        self.stored = read_values(workbook) | self.facts
+        self.forecast = {key: workbook["Premissas"][cell].value for key, cell in _FORECAST_CELLS.items()}
         self.confirmed = confirmed_on(workbook)
         self.documents = found_documents(workbook)
         self.defaults = defaults
@@ -210,6 +280,10 @@ class Suggester:
             if field.key in self.documents:
                 return Suggestion(self.documents[field.key], FROM_CVM if self.from_cvm else FROM_FILE)
             return Suggestion(stored, MODEL_DEFAULT)
+        if field in WORKING_CAPITAL_FIELDS:
+            if stored is None and self.forecast.get(field.key) is not None:
+                return Suggestion(self.forecast[field.key], "ano 1 das Premissas, cenário base")
+            return Suggestion(stored, MISSING if stored is None else FROM_FILE)
         return self._criterion(field, stored, current)
 
     def _company(self, field: Field, stored: CellValue, current: Values) -> Suggestion:
@@ -267,6 +341,7 @@ def to_inputs(values: Values, today: date) -> Inputs:
         if field.applies(values):
             value = values.get(field.key)
             cells[field.cell] = value.strip().lstrip("=").strip() if isinstance(value, str) else value
+    cells |= {field.cell: None for field in WORKING_CAPITAL_FIELDS if not field.applies(values)}
     if not _has_discount(values):
         cells |= {"C41": 0, "C42": 0}
     if not _is_open(values):
@@ -275,8 +350,9 @@ def to_inputs(values: Values, today: date) -> Inputs:
 
 
 def needs_reason(field: Field, suggestion: Suggestion) -> bool:
-    """Setor ou regime sem sugestão é um fato que o analista informa; a alíquota é uma premissa."""
-    return field.criterion and (suggestion.value not in (None, "") or field.key == "tax_rate")
+    """Setor ou regime sem sugestão é um fato que o analista informa; alíquota e giro são premissas."""
+    premise = field.key == "tax_rate" or field in WORKING_CAPITAL_FIELDS
+    return field.criterion and (premise or suggestion.value not in (None, ""))
 
 
 def criteria_entries(
@@ -303,4 +379,25 @@ def criteria_entries(
             why, source = reason.strip() or "PENDENTE", "Ficha de critérios"
         name = f"{field.label} disponível" if field in DOCUMENT_FIELDS else field.label
         entries.append((name, field.text(value), why, source))
+    known = supplied(before) if before else []
+    return entries + [entry for entry in supplied(after) if entry not in known]
+
+
+def supplied(values: Values) -> list[tuple[str, str, str, str]]:
+    """O que foi suprido por falta de documento, no formato das linhas da LogPremissas."""
+    entries = []
+    if _without_balance(values):
+        if values.get("has_cash_book") == 1:
+            origin = ("Reconstruído: competência (DRE) − caixa, acumulado", "Aba FluxoCaixa")
+        elif _uses_days(values):
+            origin = ("Calculado pelos prazos médios", "Ficha de critérios")
+        else:
+            origin = ("Saldos digitados pelo analista", "Aba BP")
+        entries += [
+            ("Capital de giro do último exercício", origin[0], "Empresa sem balanço", origin[1]),
+            ("Caixa e dívida na data-base", "Informados pelo analista", "Empresa sem balanço", "Aba BP"),
+        ]
+    year, reference = values.get("last_year"), values.get("reference")
+    if values.get("has_current_year") == 0 and year and reference and reference > date(year, 12, 31):
+        entries.append(("LTM", "Último exercício completo", "Sem o realizado do ano corrente", "Aba DRE"))
     return entries

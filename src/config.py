@@ -6,8 +6,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parent.parent
-MODEL_PATH = ROOT / "modelo" / "Modelo_Padrao_Valuation_IB_v1.10.xlsx"
-MODEL_VERSION = MODEL_PATH.stem.rsplit("_", 1)[-1]  # "v1.10"
+MODEL_PATH = ROOT / "modelo" / "Modelo_Padrao_Valuation_IB_v1.11.xlsx"
+MODEL_VERSION = MODEL_PATH.stem.rsplit("_", 1)[-1]  # "v1.11"
 
 
 def libreoffice_path() -> Path:

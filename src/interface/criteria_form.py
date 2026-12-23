@@ -7,10 +7,12 @@ import streamlit as st
 
 from src.excel.writer import CellValue
 from src.ficha.fields import (
+    EMPTY,
     COMPANY_FIELDS,
     CRITERIA_FIELDS,
     DOCUMENT_FIELDS,
     FIELDS,
+    WORKING_CAPITAL_FIELDS,
     Field,
     Suggester,
     Suggestion,
@@ -43,7 +45,7 @@ def _key(name: str, version: int) -> str:
 def _to_widget(field: Field, value: CellValue) -> object:
     if field.percent and isinstance(value, (int, float)):
         return round(value * 100, 6)
-    if field.options is None and not field.percent and field.key not in ("last_year", "reference", "sector"):
+    if field.options is None and not (field.percent or field.days) and field.key not in ("last_year", "reference", "sector"):
         return value or ""  # caixa de texto
     return value
 
@@ -59,7 +61,7 @@ def _from_widget(field: Field, value: object) -> CellValue:
 def _seed(suggester: Suggester, version: int) -> tuple[Values, dict[str, Suggestion]]:
     """Lê o que está na tela. Campo ainda não tocado acompanha a sugestão, que pode ter mudado."""
     state = st.session_state
-    values: Values = {}
+    values: Values = dict(suggester.facts)
     suggestions: dict[str, Suggestion] = {}
 
     def settle(key: str, suggested: object) -> object:
@@ -112,8 +114,11 @@ def _widget(field: Field, version: int, values: Values) -> None:
         st.number_input(field.label, key=key, step=1, format="%d", min_value=1990, max_value=2100)
     elif field.percent:
         st.number_input(
-            f"{field.label} (%)", key=key, step=0.5, format="%.2f", min_value=0.0, max_value=99.0, help=field.help
+            f"{field.label} (%)", key=key, step=0.5, format="%.2f", help=field.help,
+            min_value=-99.0 if field.can_be_negative else 0.0, max_value=99.0,
         )
+    elif field.days:
+        st.number_input(field.label, key=key, step=1.0, format="%.0f", min_value=0.0, help=field.help)
     else:
         st.text_input(field.label, key=key, help=field.help)
 
@@ -122,6 +127,8 @@ def _note(shown: str, suggested: str, origin: str, problem: str | None, confirme
     """Linha embaixo do campo: o que falta, o que mudou ou de onde veio a sugestão."""
     if problem:
         return f":red[{problem}]"
+    if shown != suggested and suggested == EMPTY:
+        return "Informado por você."
     if shown != suggested:
         before = "Estava" if confirmed else "Você mudou. A sugestão era"
         return markdown(f"{before}: {suggested}" + ("" if confirmed else f" ({origin})"))
@@ -172,6 +179,25 @@ def _documents(
     st.caption(note or " ")
 
 
+def _working_capital_note(values: Values) -> str:
+    """De onde sai o giro e, se houver atraso, quantos dias estão em aberto."""
+    if values["has_cash_book"] == 1:
+        text = (
+            "Reconstruído conta a conta: DRE − caixa, na aba FluxoCaixa. "
+            "A conta aparece em Demonstrações, em Reconstrução do giro."
+        )
+        for name, label in (("payroll", "Salários"), ("taxes", "Impostos")):
+            if values.get(f"{name}_overdue"):
+                text += (
+                    f" **{label} a pagar: {values[f'{name}_days']:.0f} dias de despesa em aberto** "
+                    f"(o normal é até {values['normal_days']:.0f})."
+                )
+        return text
+    if values.get("typed_balances"):
+        return "Usa os saldos digitados na aba BP (contas a receber, estoques e fornecedores)."
+    return "Sem fluxo de caixa, o saldo é calculado por prazos médios. Se houver fluxo de caixa, marque acima."
+
+
 def render(
     suggester: Suggester, version: int, show_answer: Callable[[], None] | None = None
 ) -> Submission | None:
@@ -208,6 +234,10 @@ def render(
     _grid(COMPANY_FIELDS, version, values, suggestions, missing, confirmed)
     st.subheader("Documentos disponíveis", anchor=False)
     _documents(version, values, suggestions, missing, confirmed)
+    if values["has_balance"] == 0:
+        st.subheader("Capital de giro sem balanço", anchor=False)
+        st.caption(_working_capital_note(values))
+        _grid(WORKING_CAPITAL_FIELDS, version, values, suggestions, missing, confirmed)
     st.subheader("Critérios", anchor=False)
     _grid(CRITERIA_FIELDS, version, values, suggestions, missing, confirmed)
 

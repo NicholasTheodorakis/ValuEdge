@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from openpyxl.workbook import Workbook
 
-CHECK_ROWS = range(8, 30)
+CHECK_ROWS = range(8, 33)
 # Sem estes dados o valuation não é calculado, mesmo que a planilha mostre um número.
 REQUIRED_CHECKS = {
     7: "Faltam premissas no cenário ativo. Preencha na aba Premissas.",
@@ -19,6 +19,11 @@ REQUIRED_CHECKS = {
     ),
     21: "Falta o tipo de empresa, o regime tributário ou o desconto de liquidez (ficha de critérios).",
     22: "Falta confirmar a ficha de critérios. Confira os campos na aba Ficha de critérios e confirme.",
+    23: (
+        "Falta o capital de giro da empresa sem balanço. Preencha o fluxo de caixa (aba FluxoCaixa, com o "
+        "caixa de cada ano na aba BP, linha 8) ou, se não houver, os prazos médios na ficha de critérios."
+    ),
+    24: "Há salários ou impostos em atraso. Escolha na ficha de critérios: capital de giro ou dívida.",
 }
 # Confirmações manuais do analista: número da checagem -> célula onde se digita 0.
 MANUAL_CHECKS = {16: "D23", 17: "D24"}
@@ -26,7 +31,6 @@ NO_DATA = "SEM DADOS"  # a empresa não tem o documento: a checagem não se apli
 # Sem balanço, estes saldos da aba BP precisam ser digitados; vazios, a planilha os trataria como zero.
 CASH_CELLS = ("H8", "H9", "H18")
 DEBT_CELLS = ("H32", "H33", "H44", "H45")
-WORKING_CAPITAL_CELLS = ("G10", "G11", "G30")
 
 
 @dataclass(frozen=True)
@@ -74,7 +78,6 @@ def missing_without_balance(workbook: Workbook) -> list[str]:
     needed = {
         "o caixa na data-base (BP, coluna H)": CASH_CELLS,
         "a dívida na data-base (BP, coluna H)": DEBT_CELLS,
-        "o capital de giro do último exercício (BP, coluna G)": WORKING_CAPITAL_CELLS,
     }
     return [
         f"Empresa sem balanço: falta digitar {name}. Se for zero, digite 0."

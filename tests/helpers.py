@@ -56,10 +56,9 @@ def formula_errors(book: Workbook) -> list[str]:
 def version_changes(old: Path, new: Path, folder: Path) -> set[str]:
     """Células que mudam de uma versão do modelo para a outra, com a mesma empresa fictícia."""
     inputs = build_inputs()
-    # A versão antiga fica sem os campos da ficha (linha 44 em diante), que só existem desde a v1.10.
-    # Preenchê-los nela faria as linhas novas parecerem diferenças.
-    form = {cell for cell in inputs["Empresa"] if int(cell[1:]) >= 44}
-    old_inputs = inputs | {"Empresa": {c: v for c, v in inputs["Empresa"].items() if c not in form}}
+    # Campo que a versão antiga ainda não tinha fica de fora dela: preenchido, pareceria diferença.
+    last_row = openpyxl.load_workbook(old)["Empresa"].max_row
+    old_inputs = inputs | {"Empresa": {c: v for c, v in inputs["Empresa"].items() if int(c[1:]) <= last_row}}
     filled = [
         write_inputs(old, folder / "antes.xlsx", old_inputs),
         write_inputs(new, folder / "depois.xlsx", inputs),

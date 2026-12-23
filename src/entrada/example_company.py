@@ -94,6 +94,44 @@ TRANSACTIONS = [  # data, alvo, EV, receita, EBITDA
 ]
 
 
+# Só para a versão sem balanço. Competência e caixa do mesmo período; a diferença vira saldo.
+ACCRUALS = {12: 120_000, 13: -20_000, 14: -52_000, 15: -20_000}  # somam o EBITDA de 28.000
+SUPPLIED_WORKING_CAPITAL = {24: 15_000, 26: 10_000 - 8_000, 27: -2_000}  # saldo criado por fator
+OPENING_BALANCES = {"J33": 13_500, "J35": 9_000 - 7_200, "J37": -1_800}  # fim de 2020 (fator 0,9)
+
+
+def build_inputs_without_balance() -> Inputs:
+    """A mesma empresa, fechada e sem balanço nem DFC: só DRE, fluxo de caixa, caixa e dívida.
+
+    O giro reconstruído precisa dar o mesmo saldo do balanço que ficou de fora.
+    """
+    inputs = build_inputs()
+    company = {**inputs["Empresa"], "C4": "Empresa Fictícia Fechada Ltda.", "C39": 2, "C35": 0, "C36": 0, "C52": 1}
+    for cell in ("C5", "C16", "C17"):
+        del company[cell]
+    # Caixa de todos os anos; dívida, arrendamentos, coligadas e minoritários informados pelo analista.
+    kept_balance = {8, 22, 32, 34, 44, 45, 46, 59}
+    balance = {cell: value for cell, value in inputs["BP"].items() if int(cell[1:]) in kept_balance}
+    # Da DFC ficam a D&A (que está na DRE da empresa), os investimentos e os financiamentos.
+    cash_flow = {
+        cell: value for cell, value in inputs["DFC"].items() if int(cell[1:]) == 9 or int(cell[1:]) >= 24
+    }
+    book: dict[str, float] = {"C8": 0, **OPENING_BALANCES}
+    for col, factor in FLOW_FACTOR.items():
+        if col == "J":  # a coluna J da aba FluxoCaixa é a dos saldos iniciais
+            continue
+        for row, base in ACCRUALS.items():
+            book[f"{col}{row}"] = round(base * factor, 2)
+            paid = base * factor - SUPPLIED_WORKING_CAPITAL.get(row + 12, 0) * FACTOR_CHANGE[col]
+            book[f"{col}{row + 12}"] = round(paid, 2)
+        book[f"{col}29"] = round(INCOME_STATEMENT[25] * factor, 2)  # IR pago no próprio período
+        book[f"{col}52"] = round(INCOME_STATEMENT[21] * factor, 2)
+    for col, inventory in zip("CDEFGH", BALANCE_SHEET[11]):
+        book[f"{col}36"] = inventory
+    kept = {name: cells for name, cells in inputs.items() if name != "FootballField"}
+    return kept | {"Empresa": company, "BP": balance, "DFC": cash_flow, "FluxoCaixa": book}
+
+
 def build_inputs() -> Inputs:
     """Monta todas as entradas da empresa fictícia no formato de `write_inputs`."""
     income = {

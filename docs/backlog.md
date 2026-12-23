@@ -40,8 +40,12 @@
 - [ ] Coluna "Como é calculado" em DRE, BP, DFC, Projecao, WACC e DCF.
 
 ## Informação incompleta
-- [ ] Aviso "informação reduzida" no Excel, no painel e no pitchbook quando faltar documento.
-- [ ] Reconstruir o capital de giro sem balanço (DRE − caixa, ou prazos médios da ficha). Hoje, o painel pede os saldos.
+- [x] Aviso "informação reduzida" no Excel e no painel quando faltar documento. (modelo v1.11, 22/12/2026)
+- [ ] Aviso "informação reduzida" nos slides do pitchbook, quando o gerador existir.
+- [x] Reconstruir o capital de giro sem balanço (DRE − caixa, ou prazos médios da ficha). (modelo v1.11, 22/12/2026)
+- [ ] Validar a reconstrução do giro com uma empresa fechada real, autorizada pelo Nicholas.
+- [ ] Preencher a aba FluxoCaixa a partir do Excel da empresa (hoje, digitada). Entra com a leitura do Excel do cliente.
+- [ ] Montar a DFC pelo método indireto a partir de dois balanços e da DRE, para a empresa com balanço e sem DFC, e marcar isso na aba Fontes.
 - [x] Marcar no painel se a empresa tem balanço e DFC. (ficha de critérios, 22/12/2026)
 
 ## Próximas etapas

@@ -148,7 +148,8 @@ def test_company_without_balance_needs_the_balances_typed(books: dict[str, Workb
     missing = read_results(books["sem_balanco"])
     assert missing.valuation is None
     assert len(missing.blocked_by) == 3
-    assert ["caixa" in missing.blocked_by[0], "dívida" in missing.blocked_by[1]] == [True, True]
+    for reason, subject in zip(missing.blocked_by, ("capital de giro", "o caixa", "a dívida"), strict=True):
+        assert subject in reason
 
     typed = read_results(books["sem_balanco_com_saldos"])
     assert typed.blocked_by == []

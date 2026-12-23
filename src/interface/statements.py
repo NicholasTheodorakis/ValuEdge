@@ -14,8 +14,18 @@ SHEETS = {
     "Indicadores": "Indicadores",
     "Projeção": "Projecao",
 }
+CASH_BOOK = {"Reconstrução do giro": "FluxoCaixa"}  # só na empresa sem balanço
+FIRST_ROW = {"FluxoCaixa": 11}  # antes disso são parâmetros
+LAST_ROW = {"DivLiquida": 32, "FluxoCaixa": 60}
+TITLE_COLOR = "FFDCE6F2"  # fundo das linhas de título do modelo
 COLUMNS = "CDEFGH"
-EXTRA_COLUMNS = {"Projecao": "I"}  # ano terminal
+EXTRA_COLUMNS = {"Projecao": "I", "FluxoCaixa": "I"}  # ano terminal; acumulado do ano corrente
+
+
+def available(values: Workbook) -> dict[str, str]:
+    """Demonstrações que fazem sentido para a empresa: {nome na tela: aba}."""
+    rebuilt = values["Empresa"]["C63"].value == "Fluxo de caixa"
+    return SHEETS | (CASH_BOOK if rebuilt else {})
 
 
 def statement(values: Workbook, formulas: Workbook, sheet_name: str, hide_empty: bool) -> pd.DataFrame:
@@ -24,13 +34,14 @@ def statement(values: Workbook, formulas: Workbook, sheet_name: str, hide_empty:
     columns = COLUMNS + EXTRA_COLUMNS.get(sheet_name, "")
     headers = [str(sheet[f"{column}5"].value or column) for column in columns]
     rows = []
-    for row in range(7, sheet.max_row + 1):
+    for row in range(FIRST_ROW.get(sheet_name, 7), LAST_ROW.get(sheet_name, sheet.max_row) + 1):
         label = sheet[f"B{row}"].value
-        if not label or (sheet_name == "DivLiquida" and row >= 33):
+        if not label:
             continue
         cells = [sheet[f"{column}{row}"].value for column in columns]
-        is_title = formats[f"H{row}"].value is None and all(cell in (None, "") for cell in cells)
-        if hide_empty and not is_title and all(cell in (None, "", 0) for cell in cells):
+        is_title = formats[f"B{row}"].fill.fgColor.rgb == TITLE_COLOR
+        is_proof = sheet_name == "FluxoCaixa" and label.startswith("Checagem")  # zero é a resposta certa
+        if hide_empty and not (is_title or is_proof) and all(cell in (None, "", 0) for cell in cells):
             continue
         shown = [
             like_excel(cell, formats[f"{column}{row}"].number_format)
