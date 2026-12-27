@@ -11,8 +11,8 @@ from src.config import MODEL_PATH, MODEL_VERSION
 
 OTHER_FORMAT = (
     "Esta planilha não está no formato do modelo Valuedge. "
-    "A leitura de planilhas em outros formatos ainda não está pronta: por enquanto, "
-    "baixe o modelo em branco, preencha e anexe aqui."
+    "Para conferir um arquivo que a empresa enviou, escolha 'Ler o Excel da empresa'. "
+    "Para calcular o valuation, baixe o modelo em branco, preencha e anexe aqui."
 )
 
 

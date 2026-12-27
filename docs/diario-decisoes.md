@@ -2,6 +2,49 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 27/12/2026 — Fase 3, primeira parte: leitura do Excel da empresa, sem IA
+
+- **O que faz:** abre um .xlsx ou .csv em qualquer formato e acha as tabelas, os anos ou meses, a unidade, os sinais, as linhas que são soma de outras e a posição de cada número no arquivo (para a aba Fontes). Lê também o balancete do sistema contábil, com débito, crédito e código da conta.
+- **O que não faz:** classificar as contas. Isso é do de-para, que usa IA e a aprovação do Nicholas.
+- **Por que achar os totais antes do de-para:** sem isso, o total e o detalhe entrariam no modelo e o valor contaria duas vezes.
+- **Dúvida vira pergunta:** unidade não escrita, tabela não identificada, fim do realizado, total que não bate, detalhe que só existe em alguns anos, sinal trocado, balanço que não fecha, célula com erro. O programa mostra a linha e não corrige nada sozinho.
+- **Exceção assumida:** balancete sem unidade escrita é lido em R$, com aviso, porque é assim que o sistema contábil exporta.
+- **Onde aparece:** no painel, opção "Ler o Excel da empresa". Nada sai do computador e nada entra no modelo ainda.
+- **Limites:** arquivo .xls antigo precisa ser salvo como .xlsx; cabeçalho só com trimestre (1T25) ainda não é lido; tabela com um único ano também não.
+- Testes só com empresas e números fictícios.
+
+## 27/12/2026 — DFC montada × publicada (WEG e Renner) e modelo v1.13
+
+- **O teste:** WEG e Renner foram tratadas como se não tivessem DFC. O programa montou a DFC de 2022 a 2025 e dos 9 meses de 2026 e o resultado foi comparado com a publicada, linha a linha.
+- **O total sempre bateu:** a variação do caixa é idêntica nos cinco períodos das duas empresas. A divisão entre operações, investimentos e financiamentos tinha três falhas do método, que a prova do caixa não pega.
+- **Falha 1, dividendos a pagar no longo prazo:** contavam como caixa das operações. Na WEG de 2025 eram R$ 3.464 mi. Agora têm linha de detalhe no balanço (BP, linha 66) e entram nos dividendos.
+- **Falha 2, perda de crédito com clientes:** era tratada como baixa de ativo e inflava as operações e o capex no mesmo valor (Renner, R$ 951 mi em 2025). Agora a ficha pergunta o que são as perdas da DRE. Sugestão do programa: crédito de clientes.
+- **Falha 3, depreciação de direito de uso em branco:** contava como zero e ia para o capex. Agora, se houver direito de uso no balanço, fica PENDENTE.
+- **Diferença no caixa das operações, em R$ mi:** WEG 2025, de 3.665 para 243; Renner 2025, de 1.604 para 653. Dos 653, 517 são a depreciação de direito de uso, que a CVM não traz em tabela.
+- **Causas que ficam, com o valor conferido:**
+  - IR retido na fonte sobre o JCP: a empresa declara o bruto e paga o líquido (R$ 231 mi na WEG e R$ 106 mi na Renner em 2025);
+  - plano de ações: aumenta o PL sem entrar caixa (R$ 43 mi na Renner em 2025);
+  - aplicações financeiras: a Renner publica no operacional, o programa mostra no investimento;
+  - capex da WEG em 2025, diferença de R$ 466 mi: câmbio sobre os ativos 467, perda na baixa 150, ativos de empresas compradas acima do valor pago −152.
+- **Causa provável, sem valor conferido:** conversão das controladas do exterior nas contas de giro da WEG.
+- **Onde o método é fraco:** grupo com controladas no exterior. Em empresa fechada só no Brasil, esse efeito quase não existe.
+- **Salários e impostos em atraso (decisão do Nicholas):** impostos em aberto acima de 30 dias e salários acima de 60 dias são dívida; o nível normal fica no giro. Antes, a escolha levava o saldo inteiro para um lado. Os dois prazos são campos da ficha, com 60 e 30 como sugestão.
+- **Regra para a projeção:** quando o atraso vai para a dívida, as parcelas que o pagam saem da projeção, para não contar duas vezes.
+- Script: `modelo/scripts/criar_v1_13.py`. Com balanço e DFC, nenhum número muda da v1.12 para a v1.13.
+
+## 27/12/2026 — Causa das três divergências com os números das empresas
+
+- **Hipótese "4T = ano − 9 meses" descartada:** os 9 meses de 2025 têm a mesma receita, EBIT, lucro e caixa no ITR original e na coluna comparativa de 2026, nas duas empresas. A diferença da Renner aparece também no ano inteiro, não só no 4T.
+- **Hipótese "software" descartada:** os dois lados incluem o intangível. **Hipótese "direito de uso" descartada:** ele não está em nenhum dos dois.
+- **Renner, EBITDA do 4T25 (R$ 1.116,2 mi × R$ 1.008,9 mi): causa encontrada.** São os ajustes da empresa: baixa de ativos 99,1, participações estatutárias 15,2 e plano de opções 4,6, no total de 118,9. No sentido contrário, a D&A da DFC é 11,6 maior que a do release. 118,9 − 11,6 = 107,3, a diferença exata. O release não explica por que a D&A dele é menor (45 mi no ano).
+- **Renner, capex de 2025 (R$ 858,4 mi × R$ 800,0 mi): causa encontrada.** O release mostra o investimento contratado; o programa, o que foi pago. O próprio release usa 800,0 no fluxo de caixa livre.
+- **WEG, capex do 3T26 (R$ 905,4 mi × R$ 863,0 mi): sem explicação nos documentos públicos.**
+  - De 1T25 a 1T26 os dois números são iguais em todos os trimestres. A diferença começa no 2T26 (16,0) e cresce no 3T26 (42,4).
+  - O número do programa é igual ao das notas de imobilizado e intangível do ITR (2.207,8 + 56,3 nos 9 meses).
+  - Descartados: software, direito de uso, compra de empresas e conversão cambial (receita e D&A por trimestre fecham exatas com o acumulado).
+  - O programa mantém o número da DFC. A pergunta para o RI da WEG está no backlog.
+- **Fontes:** releases do 4T25 da Renner e do 3T26 da WEG, ITR da WEG de 30/09/2026 e dados abertos da CVM. Consulta em 27/12/2026.
+
 ## 27/12/2026 — Fase 2 fechada
 
 - **Decisão do Nicholas:** fechar a Fase 2 com três empresas: WEG, Lojas Renner e uma empresa fechada real.

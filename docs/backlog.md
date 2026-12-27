@@ -39,6 +39,14 @@
 ## Fase 5
 - [ ] Coluna "Como é calculado" em DRE, BP, DFC, Projecao, WACC e DCF.
 
+## Fase 3 (Excel da empresa e parte B da ficha)
+- [x] Ler o Excel ou CSV da empresa sem IA: tabelas, períodos, unidade, sinais, totais e perguntas. (27/12/2026)
+- [ ] Ler cabeçalho por trimestre (1T25) e tabela com um único ano.
+- [ ] Responder às perguntas da leitura no painel (unidade, tipo da tabela, até quando é realizado).
+- [ ] De-para conta a conta com IA, com nível de confiança e aprovação do Nicholas. Precisa da chave da API.
+- [ ] Salvar o de-para aprovado por empresa e reutilizar sem IA.
+- [ ] Levar os números aprovados para DRE, BP, DFC e FluxoCaixa, com a origem na aba Fontes.
+
 ## Informação incompleta
 - [x] Aviso "informação reduzida" no Excel e no painel quando faltar documento. (modelo v1.11, 22/12/2026)
 - [ ] Aviso "informação reduzida" nos slides do pitchbook, quando o gerador existir.
@@ -46,7 +54,9 @@
 - [x] Validar a reconstrução do giro com uma empresa fechada real, autorizada pelo Nicholas. (23/12/2026)
 - [ ] Preencher a aba FluxoCaixa a partir do Excel da empresa (hoje, digitada). Entra com a leitura do Excel do cliente.
 - [x] Montar a DFC pelo método indireto a partir de dois balanços e da DRE, para a empresa com balanço e sem DFC, e marcar isso na aba Fontes. (modelo v1.12, 27/12/2026)
-- [ ] Validar a DFC indireta com uma empresa real que tenha publicado a própria DFC (ex.: a WEG, pelos dados da CVM).
+- [x] Validar a DFC indireta com empresas que publicam a própria DFC. (WEG e Renner, 27/12/2026; três falhas corrigidas na v1.13)
+- [x] Separar o nível normal do atraso em salários e impostos, com prazos na ficha. (Nicholas, 27/12/2026; modelo v1.13)
+- [ ] Projeção: avisar quando o plano da empresa tiver parcelas de dívidas que já estão na dívida líquida (Fase 4, com a leitura da projeção).
 - [x] Aba FluxoCaixa: linha própria para o IR/CSLL de SPEs e de outras empresas, com pergunta na ficha e checagem 26. (Nicholas, 27/12/2026; modelo v1.12)
 - [x] Marcar no painel se a empresa tem balanço e DFC. (ficha de critérios, 22/12/2026)
 
@@ -63,9 +73,9 @@
 - [ ] Ler das notas explicativas o que a CVM não publica em tabela: arrendamentos, risco sacado, vencimentos da dívida.
 
 ## Divergências a investigar
-- [ ] **WEG, capex do 3T26:** o programa tem R$ 863 mi (caixa pago em imobilizado e intangível); a imprensa publicou R$ 905 mi. Conferir o critério no release oficial.
-- [ ] **Renner, capex de 2025:** o programa tem R$ 800 mi (caixa pago); a empresa citou R$ 858 mi. Mesmo padrão da WEG: a causa provável é investimento contratado contra investimento pago. Conferir no release.
-- [ ] **Renner, EBITDA do 4T25:** o programa tem R$ 1.009 mi; a empresa publicou R$ 1.116 mi de EBITDA total ajustado. No 3T26 a diferença é de 1,4%, então o ajuste está concentrado no 4T25. Plano de ações (R$ 46 mi no ano, na DVA) explica só uma parte. Conferir a conciliação no release.
+- [ ] **WEG, capex do 3T26:** R$ 863,0 mi no programa e nas notas do ITR; R$ 905,4 mi no release. Causa não publicada. Perguntar ao RI da WEG o que entra no capex do release desde o 2T26 e não está nas adições das notas (16,0 no 2T26 e 42,4 no 3T26).
+- [x] **Renner, capex de 2025:** investimento contratado (858,4) contra investimento pago (800,0). (release do 4T25, 27/12/2026)
+- [x] **Renner, EBITDA do 4T25:** ajustes da empresa de 118,9, menos D&A 11,6 maior na DFC. (release do 4T25, 27/12/2026)
 - [x] Bloquear o valuation enquanto houver ERRO na aba Checagens. (16/12/2026)
 - [x] Criar a primeira versão do painel (`app.py`). (16/12/2026)
 

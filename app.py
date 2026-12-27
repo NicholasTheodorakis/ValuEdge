@@ -13,6 +13,7 @@ from openpyxl.workbook import Workbook
 
 from src.checagens.checks import MANUAL_CHECKS, NO_DATA, Check
 from src.config import MODEL_PATH
+from src.entrada.client_excel import Table, UnreadableFile, read_client_file
 from src.entrada.example_company import build_inputs
 from src.entrada.model_file import find_problem
 from src.entrada.public_company import COMPANIES, LAST_YEAR, fill, latest_quarter, open_items
@@ -28,7 +29,7 @@ from src.ficha.fields import (
 )
 from src.ficha.memory import CriteriaMemory
 from src.ficha.sources import cash_flow_source
-from src.interface import criteria_form, football_field, statements
+from src.interface import client_reading, criteria_form, football_field, statements
 from src.interface.formatting import markdown, number, per_share, percent, shown_value, thousands_to_text
 from src.valuation.assumptions import (
     DRIVERS,
@@ -54,6 +55,7 @@ from src.valuation.results import (
 )
 
 EXAMPLE, PUBLIC, UPLOAD = "Empresa fictícia (exemplo)", "Companhia aberta (CVM)", "Anexar planilha"
+CLIENT = "Ler o Excel da empresa (novo)"
 STATUS_LABELS = {
     "OK": "✅ OK",
     "ALERTA": "⚠️ Alerta",
@@ -84,6 +86,11 @@ def public_file(name: str) -> bytes:
 @st.cache_data(show_spinner=False, max_entries=5)
 def upload_problem(data: bytes) -> str | None:
     return find_problem(data)
+
+
+@st.cache_data(show_spinner="Lendo o arquivo da empresa…", max_entries=3)
+def client_tables(data: bytes, name: str, today: date) -> list[Table]:
+    return read_client_file(data, name, today)
 
 
 @st.cache_resource(show_spinner="Calculando…", max_entries=10)
@@ -122,7 +129,8 @@ def sidebar() -> bool:
     with st.sidebar:
         st.title("Valuedge")
         st.caption("Copiloto do analista de Investment Banking")
-        choice = st.radio("Com qual empresa trabalhar?", [EXAMPLE, PUBLIC, UPLOAD])
+        state.client_file = None
+        choice = st.radio("Com qual empresa trabalhar?", [EXAMPLE, PUBLIC, UPLOAD, CLIENT])
         ready = True
         if choice == EXAMPLE:
             use_file("example", example_file())
@@ -133,6 +141,9 @@ def sidebar() -> bool:
             except (requests.RequestException, ValueError, KeyError) as error:
                 st.error(f"Não consegui ler os dados da CVM. {error}")
                 ready = False
+        elif choice == CLIENT:
+            ready = False  # a leitura ainda não vira modelo: falta o de-para das contas
+            state.client_file = st.file_uploader("Arquivo que a empresa enviou (.xlsx ou .csv)", type=["xlsx", "csv"])
         else:
             file = st.file_uploader("Planilha no formato do modelo (.xlsx)", type="xlsx")
             ready = file is not None
@@ -519,16 +530,31 @@ def checks_tab(results: Results, inputs_book: Workbook) -> None:
         st.markdown("\n".join(f"- {markdown(item)}" for item in review))
 
 
+# ---------- Excel da empresa ----------
+
+def client_page(file: BytesIO) -> None:
+    """Só a leitura: o arquivo da empresa ainda não vira modelo."""
+    try:
+        client_reading.render(client_tables(file.getvalue(), file.name, date.today()))
+    except UnreadableFile as error:
+        st.error(str(error))
+
+
 # ---------- Página ----------
 
 def main() -> None:
     st.set_page_config(page_title="Valuedge", page_icon="📊", layout="wide")
     if not sidebar():
+        if state.client_file is not None:
+            client_page(state.client_file)
+            return
         st.header("Anexe uma planilha para começar", anchor=False)
         st.markdown(
             "1. Baixe o **modelo em branco** na barra ao lado.\n"
             "2. Preencha as células azuis no Excel e salve.\n"
             "3. Anexe o arquivo na barra ao lado.\n\n"
+            "Para ver o que o programa entende de um arquivo que a empresa enviou, em qualquer formato, escolha "
+            "**Ler o Excel da empresa**.\n\n"
             "Para conhecer o painel antes, escolha a **empresa fictícia**."
         )
         return

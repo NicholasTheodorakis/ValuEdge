@@ -8,11 +8,11 @@ O programa faz o trabalho mecânico: ler as demonstrações financeiras, preench
 
 ## Situação atual
 
-Em desenvolvimento. MVP previsto para março de 2027.
+Em desenvolvimento. MVP previsto para fevereiro de 2027.
 
 | Etapa | Situação |
 |---|---|
-| Modelo padrão de Excel (DRE, BP, DFC, WACC, DCF, comparáveis, transações, football field, checagens) | Pronto, v1.12 |
+| Modelo padrão de Excel (DRE, BP, DFC, WACC, DCF, comparáveis, transações, football field, checagens) | Pronto, v1.13 |
 | Preencher o modelo sem sobrescrever fórmulas | Pronto |
 | Recalcular o modelo e ler os resultados | Pronto |
 | Ler dados abertos da CVM (DFP e ITR) | Pronto para duas empresas (WEG e Lojas Renner) |
@@ -20,7 +20,8 @@ Em desenvolvimento. MVP previsto para março de 2027.
 | Painel: anexar planilha no formato do modelo, mudar premissas, ver resultado e checagens, baixar o Excel | Primeira versão pronta |
 | Ficha de critérios: o analista confirma as escolhas antes do cálculo | Parte A pronta |
 | Empresa sem balanço: capital de giro reconstruído por DRE − caixa ou por prazos médios | Pronto, testado só com empresa fictícia |
-| Empresa sem DFC: DFC montada pelo método indireto, com dois balanços e a DRE | Pronto, testado só com empresa fictícia |
+| Empresa sem DFC: DFC montada pelo método indireto, com dois balanços e a DRE | Pronto, comparado com a DFC publicada de WEG e Lojas Renner |
+| Ler o Excel de uma empresa fechada, em qualquer formato: tabelas, anos, unidade, totais e dúvidas | Leitura pronta; falta classificar as contas |
 | Estrutura do pitchbook | A fazer |
 
 ## Como os números são conferidos

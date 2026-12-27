@@ -142,6 +142,40 @@ def test_company_without_balance_shows_the_reduced_information_warning() -> None
     assert rebuilt.loc["Capital de giro reconstruído", "2025"] == "21.000"
 
 
+def test_client_file_is_read_and_shown_without_touching_the_model() -> None:
+    book = openpyxl.Workbook()
+    for row in (
+        ["DRE da Padaria Fictícia"], ["Conta", 2025, "2026E"], ["Receita bruta", 1_200, 1_500], ["Loja", 800, 1_000],
+        ["Encomendas", 400, 500], ["Custo dos produtos", -600, -700], ["Lucro bruto", 600, 800],
+    ):
+        book.active.append(row)
+    buffer = BytesIO()
+    book.save(buffer)
+    app = AppTest.from_file(str(ROOT / "app.py"), default_timeout=120).run()
+    app.sidebar.radio[0].set_value("Ler o Excel da empresa (novo)").run()
+    assert not app.exception and not app.metric
+    app.sidebar.file_uploader[0].upload("dre.xlsx", buffer.getvalue()).run()
+    assert not app.exception and not app.metric
+    assert any("1 tabela(s) encontrada(s) e 1 ponto(s)" in item.value for item in app.warning)
+    assert any("A unidade não está escrita" in item.value for item in app.markdown)
+    table = app.dataframe[0].value.set_index("Conta")
+    assert table.loc["Receita bruta", ["Tipo", "2026 (proj.)"]].tolist() == ["Total", "1.500"]
+    assert table.loc["Lucro bruto", "Tipo"] == "Total" and table.loc["Loja", "Tipo"] == ""
+
+
+def test_form_shows_how_much_of_the_late_payroll_goes_to_each_side() -> None:
+    inputs = build_inputs_without_balance()
+    inputs["Empresa"] |= {"C49": None, "C61": None}
+    inputs["FluxoCaixa"]["G27"] += 6_000  # 6.000 de salários de 2025 sem pagar
+    inputs["BP"] |= {cell: inputs["BP"][cell] + 6_000 for cell in ("G8", "H8")}
+    app = _run(apply_inputs(MODEL_PATH.read_bytes(), inputs))
+    assert not app.exception and not app.metric
+    note = next(item.value for item in app.caption if "Reconstruído conta a conta" in item.value)
+    # 9.100 em aberto = 117 dias; 60 dias de 28.000 ÷ 360 = 4.667 ficam no giro
+    assert "117 dias" in note and "4.667 mil, no giro" in note and "4.433 mil" in note
+    assert any("Salários em atraso" in item.value for item in app.warning)
+
+
 def test_company_without_cash_flow_shows_the_statement_built_by_the_program() -> None:
     app = _run(apply_inputs(MODEL_PATH.read_bytes(), build_inputs_without_cash_flow()))
     assert not app.exception
