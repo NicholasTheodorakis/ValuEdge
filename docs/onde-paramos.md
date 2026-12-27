@@ -33,7 +33,6 @@ Atualizado em 27/12/2026, na primeira parte da Fase 3.
 
 ## Decisões do Nicholas em aberto
 
-- Empresa fechada de teste: uma decisão da ficha espera o Nicholas. Detalhes só na pasta `clientes/`.
 - Sugestão da ficha para "Perdas da DRE" na DFC montada: hoje, crédito de clientes.
 
 ## Próxima etapa

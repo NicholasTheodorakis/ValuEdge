@@ -38,12 +38,15 @@ Registro das decisões relevantes, da mais recente para a mais antiga.
 - **Hipótese "software" descartada:** os dois lados incluem o intangível. **Hipótese "direito de uso" descartada:** ele não está em nenhum dos dois.
 - **Renner, EBITDA do 4T25 (R$ 1.116,2 mi × R$ 1.008,9 mi): causa encontrada.** São os ajustes da empresa: baixa de ativos 99,1, participações estatutárias 15,2 e plano de opções 4,6, no total de 118,9. No sentido contrário, a D&A da DFC é 11,6 maior que a do release. 118,9 − 11,6 = 107,3, a diferença exata. O release não explica por que a D&A dele é menor (45 mi no ano).
 - **Renner, capex de 2025 (R$ 858,4 mi × R$ 800,0 mi): causa encontrada.** O release mostra o investimento contratado; o programa, o que foi pago. O próprio release usa 800,0 no fluxo de caixa livre.
-- **WEG, capex do 3T26 (R$ 905,4 mi × R$ 863,0 mi): sem explicação nos documentos públicos.**
-  - De 1T25 a 1T26 os dois números são iguais em todos os trimestres. A diferença começa no 2T26 (16,0) e cresce no 3T26 (42,4).
-  - O número do programa é igual ao das notas de imobilizado e intangível do ITR (2.207,8 + 56,3 nos 9 meses).
-  - Descartados: software, direito de uso, compra de empresas e conversão cambial (receita e D&A por trimestre fecham exatas com o acumulado).
-  - O programa mantém o número da DFC. A pergunta para o RI da WEG está no backlog.
-- **Fontes:** releases do 4T25 da Renner e do 3T26 da WEG, ITR da WEG de 30/09/2026 e dados abertos da CVM. Consulta em 27/12/2026.
+- **WEG, capex do 3T26 (R$ 905,4 mi × R$ 863,0 mi) e do 2T26 (R$ 794,9 mi × R$ 778,9 mi): conta encontrada, sem confirmação da empresa.**
+  - De 1T25 a 1T26 os dois números são iguais em todos os trimestres. O do programa é igual ao das notas de imobilizado e intangível do ITR (2.207,8 + 56,3 nos 9 meses).
+  - **Hipótese "2T26 reapresentado" descartada:** o programa já calcula o 3T como 9 meses menos 6 meses. Só existe a versão 1 dos três ITRs de 2026, e o 2T26 é 794,9 tanto no release do 2T26 quanto no do 3T26. A diferença também aparece nos 9 meses (58,4), que não dependem do 2T.
+  - **Hipótese "aquisição de empresa ou participação" descartada:** os R$ 26,1 mi da Sanelec são todos do 1T26, quando os números batem. No 2T26 e no 3T26 não houve compra nem venda. O imobilizado de negócios adquiridos nos 9 meses é de R$ 0,3 mi.
+  - **A conta que chega ao número do release:** acumulado de imobilizado e intangível, menos só o imobilizado do período anterior. No 3T26: 2.207,8 + 56,3 − 1.358,7 = 905,4. No 2T26: 1.358,7 + 1,2 + 42,4 − 607,4 = 794,9 (o 1,2 é a reclassificação do ágio da Heresite para o imobilizado).
+  - **Leitura:** o release parece não descontar o intangível já contado nos trimestres anteriores (14,8 no 2T26 e 42,4 no 3T26). É uma dedução pelos números, não uma informação da WEG.
+  - Também descartados: software, direito de uso e conversão cambial.
+  - O programa mantém o número da DFC.
+- **Fontes:** releases do 4T25 da Renner e do 3T26 da WEG, ITRs da WEG de 30/06/2026 e 30/09/2026, notícias sobre o release do 2T26 e dados abertos da CVM. Consulta em 27/12/2026.
 
 ## 27/12/2026 — Fase 2 fechada
 

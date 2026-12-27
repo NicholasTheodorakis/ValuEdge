@@ -73,7 +73,7 @@
 - [ ] Ler das notas explicativas o que a CVM não publica em tabela: arrendamentos, risco sacado, vencimentos da dívida.
 
 ## Divergências a investigar
-- [ ] **WEG, capex do 3T26:** R$ 863,0 mi no programa e nas notas do ITR; R$ 905,4 mi no release. Causa não publicada. Perguntar ao RI da WEG o que entra no capex do release desde o 2T26 e não está nas adições das notas (16,0 no 2T26 e 42,4 no 3T26).
+- [ ] **Divergência conhecida: capex da WEG no 2T26 e no 3T26.** Release 794,9 e 905,4; programa e notas do ITR 778,9 e 863,0 (R$ mi). Diferença de 16,0 e 42,4. O release parece não descontar o intangível dos trimestres anteriores; a conta fecha nos dois trimestres. Falta só a confirmação do RI da WEG. Não trava nada: o programa usa a DFC.
 - [x] **Renner, capex de 2025:** investimento contratado (858,4) contra investimento pago (800,0). (release do 4T25, 27/12/2026)
 - [x] **Renner, EBITDA do 4T25:** ajustes da empresa de 118,9, menos D&A 11,6 maior na DFC. (release do 4T25, 27/12/2026)
 - [x] Bloquear o valuation enquanto houver ERRO na aba Checagens. (16/12/2026)
