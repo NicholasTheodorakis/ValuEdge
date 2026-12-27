@@ -51,6 +51,7 @@ class Field:
     percent: bool = False
     days: bool = False
     can_be_negative: bool = False
+    unused: CellValue = None  # o que fica na planilha quando o campo não se aplica
     applies: Callable[[Values], bool] = lambda values: True
     help: str | None = None
 
@@ -100,9 +101,18 @@ def _uses_cash_book(values: Values) -> bool:
     return _without_balance(values) and values.get("has_cash_book") == 1
 
 
+def is_overdue(values: Values, name: str) -> bool:
+    """Saldo reconstruído acima do prazo normal escolhido na ficha."""
+    return (values.get(f"{name}_days") or 0) > (values.get(f"{name}_normal_days") or 0)
+
+
 def _overdue(name: str) -> Callable[[Values], bool]:
-    """Saldo reconstruído acima do prazo normal: o analista diz se é giro ou dívida."""
-    return lambda values: _uses_cash_book(values) and bool(values.get(f"{name}_overdue"))
+    """Com atraso, o analista diz se a parte acima do prazo normal é giro ou dívida."""
+    return lambda values: _uses_cash_book(values) and is_overdue(values, name)
+
+
+def _has_losses(values: Values) -> bool:
+    return builds_cash_flow(values) and bool(values.get("has_losses"))
 
 
 COMPANY_FIELDS = (
@@ -132,8 +142,16 @@ DOCUMENT_FIELDS = (
 )
 GIRO_OR_DEBT = {1: "Capital de giro", 0: "Dívida"}
 DEBT_HELP = (
-    "Em Dívida, o saldo inteiro sai do capital de giro e entra na dívida líquida. "
-    "Nesse caso, revise 'Outros itens de giro' nas Premissas: o histórico deixa de incluir esse saldo."
+    "Em Dívida, só a parte acima do prazo normal sai do capital de giro e entra na dívida líquida. Nesse caso, tire "
+    "da projeção as parcelas que pagam esse atraso, para não contar duas vezes, e revise 'Outros itens de giro' "
+    "nas Premissas."
+)
+PAYROLL_NORMAL_DAYS, TAXES_NORMAL_DAYS = 60, 30  # escolha do Nicholas em 27/12/2026
+# Pergunta sobre a DFC montada pelo programa.
+LOSSES = Field(
+    "losses_kind", "C69", "Perdas da DRE", {1: "Crédito de clientes", 0: "Baixa de ativos"}, applies=_has_losses,
+    help="Linha 15 da DRE. A perda com clientes já está na variação de contas a receber. "
+    "A baixa de ativos reduz o imobilizado sem ser venda nem capex.",
 )
 # Fato que o analista informa, não uma premissa: não pede justificativa nem traz sugestão do programa.
 OTHER_COMPANIES = Field(
@@ -156,6 +174,14 @@ WORKING_CAPITAL_FIELDS = (
     Field(
         "other_share", "C60", "Outros itens de giro sobre a receita", percent=True, can_be_negative=True,
         applies=_uses_days, help="Salários, impostos e outros, líquidos. Negativo = deve mais do que tem a receber.",
+    ),
+    Field(
+        "payroll_normal_days", "C67", "Prazo normal dos salários (dias)", days=True, applies=_uses_cash_book,
+        unused=PAYROLL_NORMAL_DAYS, help="Até este prazo, o saldo a pagar é capital de giro.",
+    ),
+    Field(
+        "taxes_normal_days", "C68", "Prazo normal dos impostos (dias)", days=True, applies=_uses_cash_book,
+        unused=TAXES_NORMAL_DAYS, help="Até este prazo, o saldo a pagar é capital de giro.",
     ),
     Field(
         "payroll_overdue_as", "C61", "Salários em atraso", GIRO_OR_DEBT, applies=_overdue("payroll"),
@@ -193,7 +219,7 @@ CRITERIA_FIELDS = (
         help="O preço pago por empresa fechada já reflete a baixa liquidez.",
     ),
 )
-FIELDS = COMPANY_FIELDS + DOCUMENT_FIELDS + WORKING_CAPITAL_FIELDS + CRITERIA_FIELDS
+FIELDS = COMPANY_FIELDS + DOCUMENT_FIELDS + (LOSSES,) + WORKING_CAPITAL_FIELDS + CRITERIA_FIELDS
 # O que muda a cada valuation vem dos arquivos, nunca da ficha anterior.
 _NEVER_REMEMBERED = {"last_year", "reference", *(field.key for field in DOCUMENT_FIELDS)}
 
@@ -248,12 +274,13 @@ def sheet_facts(workbook: Workbook, recalculated: Workbook) -> Values:
     typed = any(workbook["BP"][cell].value is not None for cell in ("G10", "G11", "G30"))
     by_days = any(workbook[SHEET][f"C{row}"].value is not None for row in range(57, 61))
     cash_book = recalculated["FluxoCaixa"]
-    facts: Values = {"typed_balances": typed and not by_days, "normal_days": cash_book["C9"].value or 0}
+    facts: Values = {"typed_balances": typed and not by_days}
+    facts["has_losses"] = any(recalculated["DRE"][f"{column}15"].value for column in "DEFGI")
     facts["two_balances"] = all(recalculated["BP"][cell].value for cell in ("F27", "G27"))
-    for name, cell in (("payroll", "H43"), ("taxes", "H44")):
-        days = cash_book[cell].value
-        facts[f"{name}_days"] = days if isinstance(days, (int, float)) else 0
-        facts[f"{name}_overdue"] = facts[f"{name}_days"] > facts["normal_days"]
+    for name, days, normal, late in (("payroll", "H43", "H67", "H68"), ("taxes", "H44", "H69", "H70")):
+        open_days, parts = cash_book[days].value, [cash_book[cell].value or 0 for cell in (normal, late)]
+        facts[f"{name}_days"] = open_days if isinstance(open_days, (int, float)) else 0
+        facts[f"{name}_owed"] = sum(part for part in parts if isinstance(part, (int, float)))
     return facts
 
 
@@ -296,7 +323,11 @@ class Suggester:
             if field.key in self.documents:
                 return Suggestion(self.documents[field.key], FROM_CVM if self.from_cvm else FROM_FILE)
             return Suggestion(stored, MODEL_DEFAULT)
+        if field == LOSSES and stored is None:
+            return Suggestion(1, "padrão do programa: em empresa operacional, a linha costuma ser de clientes")
         if field in WORKING_CAPITAL_FIELDS:
+            if field.unused is not None and stored == field.unused:
+                return Suggestion(stored, MODEL_DEFAULT)
             if stored is None and self.forecast.get(field.key) is not None:
                 return Suggestion(self.forecast[field.key], "ano 1 das Premissas, cenário base")
             return Suggestion(stored, MISSING if stored is None else FROM_FILE)
@@ -357,12 +388,20 @@ def to_inputs(values: Values, today: date) -> Inputs:
         if field.applies(values):
             value = values.get(field.key)
             cells[field.cell] = value.strip().lstrip("=").strip() if isinstance(value, str) else value
-    cells |= {field.cell: None for field in WORKING_CAPITAL_FIELDS if not field.applies(values)}
+    optional = (LOSSES, *WORKING_CAPITAL_FIELDS)
+    cells |= {field.cell: field.unused for field in optional if not field.applies(values)}
     if not _has_discount(values):
         cells |= {"C41": 0, "C42": 0}
     if not _is_open(values):
         cells["C5"] = None
     return {SHEET: cells | {CONFIRMED_CELL: today}}
+
+
+def split_by_term(values: Values, name: str) -> tuple[float, float]:
+    """Saldo a pagar dividido pelo prazo normal: (capital de giro, parte em atraso)."""
+    owed, days = values.get(f"{name}_owed") or 0, values.get(f"{name}_days") or 0
+    normal = owed * min(1, (values.get(f"{name}_normal_days") or 0) / days) if days else owed
+    return normal, owed - normal
 
 
 def needs_reason(field: Field, suggestion: Suggestion) -> bool:

@@ -20,6 +20,7 @@ from src.padronizacao.cvm_accounts import (
     Line,
     classify,
     equity_movements,
+    long_term_dividends,
 )
 from src.valuation.assumptions import DRIVERS, LOG_ROWS, YEAR_COLUMNS, format_value
 
@@ -178,7 +179,7 @@ class Filled:
 def _model_rows() -> dict[str, tuple[str, int]]:
     """Onde fica cada código do Catalogo: {código: (aba, linha)}, lido do próprio modelo."""
     workbook = openpyxl.load_workbook(MODEL_PATH)
-    codes = {row[0].value for row in workbook["Catalogo"]["B6:B91"]}
+    codes = {row[0].value for row in workbook["Catalogo"]["B6:B92"]}
     return {
         cell.value: (sheet, cell.row)
         for sheet in ("DRE", "BP", "DFC")
@@ -300,6 +301,8 @@ def fill(company: Company, last_year: int, reference: date, today: date) -> Fill
                 ]
                 if not goodwill.empty:
                     lines["GW"] = Line(goodwill["value"].iloc[0], [goodwill["code"].iloc[0]])
+            elif (dividends := long_term_dividends(table)) is not None:
+                lines["DIVLP"] = dividends
             put(column, label, lines, document)
             result.problems += [f"{label} — {item}" for item in problems]
         if column in "DEFG":

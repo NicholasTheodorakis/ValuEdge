@@ -33,10 +33,10 @@ def test_account_code_list_survives_filling(tmp_path: Path) -> None:
     assert lists["H7:H506"] == "CodigosCatalogo"
 
     # O intervalo nomeado precisa cobrir todos os códigos do Catalogo.
-    assert workbook.defined_names["CodigosCatalogo"].attr_text == "Catalogo!$B$6:$B$91"
+    assert workbook.defined_names["CodigosCatalogo"].attr_text == "Catalogo!$B$6:$B$92"
     catalog = workbook["Catalogo"]
     assert all(catalog[f"B{row}"].value for row in range(6, 92))
-    assert catalog.max_row == 91
+    assert catalog.max_row == 92
 
 
 def test_discount_rows_show_decimals() -> None:

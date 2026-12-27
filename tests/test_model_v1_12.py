@@ -72,7 +72,7 @@ CASES: dict[str, Inputs] = {
     "sem_dfc": _case(),
     "tudo_varia": _case(BP=_raised({8: CASH_CHANGE, **ASSETS, **LIABILITIES})),
     "risco_sacado_fora": _case(BP=_raised({30: -1_000, 31: 1_000}), Empresa={"C15": 0}),
-    "impairment": _case(DRE={"G15": -500}, BP=_raised({23: -500, 54: -500})),
+    "impairment": _case(DRE={"G15": -500}, BP=_raised({23: -500, 54: -500}), Empresa={"C69": 0}),
     "sem_da": _case(DFC=_without("DFC", "9")),
     "sem_arrendamento": _case(DFC=_without("DFC", "37")),
     "dividendo_omitido": _case(BP={"G70": None}),

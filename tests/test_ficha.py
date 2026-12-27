@@ -23,6 +23,7 @@ from src.ficha.fields import (
     read_values,
     sectors,
     sheet_facts,
+    split_by_term,
     to_inputs,
 )
 from src.ficha.memory import CriteriaMemory
@@ -139,9 +140,10 @@ def test_confirmed_form_is_written_and_read_back(unconfirmed: Workbook) -> None:
     assert suggester.confirmed == TODAY
     again, suggestions = _fill(suggester)
     # Volta tudo o que se aplica à empresa: fechada não tem ticker, com balanço não há prazos médios.
+    # O que não se aplica volta ao padrão do modelo.
     applied = {field.key for field in FIELDS if field.applies(values)}
     assert {key: again[key] for key in applied} == {key: values[key] for key in applied}
-    assert all(again[key] is None for key in set(again) - applied)
+    assert all(again[field.key] == field.unused for field in FIELDS if field.key not in applied)
     assert suggestions["regime"] == Suggestion("Lucro Presumido", "ficha confirmada em 23/12/2026")
 
 
@@ -190,10 +192,33 @@ def test_average_terms_are_asked_when_there_is_no_cash_book() -> None:
 
 
 def test_late_balances_become_a_question() -> None:
-    values, _ = _fill(_without_balance(payroll_overdue=True, payroll_days=117, normal_days=60))
-    assert set(problems(values)) == {"payroll_overdue_as"}
+    values, _ = _fill(_without_balance(payroll_days=117, payroll_owed=9_100, taxes_days=30, taxes_owed=3_000))
+    assert (values["payroll_normal_days"], values["taxes_normal_days"]) == (60, 30)
+    assert set(problems(values)) == {"payroll_overdue_as"}  # impostos: 30 dias ainda é o prazo normal
+    # 9.100 ÷ 117 dias × 60 dias = 4.666,67 no giro; o resto está em atraso
+    assert split_by_term(values, "payroll") == pytest.approx((4_666.67, 4_433.33), abs=0.01)
+    assert split_by_term(values, "taxes") == pytest.approx((3_000, 0))
     cells = to_inputs(values | {"payroll_overdue_as": 0}, TODAY)["Empresa"]
-    assert (cells["C61"], cells["C62"]) == (0, None)
+    assert (cells["C61"], cells["C62"], cells["C67"], cells["C68"]) == (0, None, 60, 30)
+    # Quem muda o prazo na ficha muda também a pergunta.
+    values, _ = _fill(_without_balance(payroll_days=117, payroll_owed=9_100), payroll_normal_days=120)
+    assert problems(values) == {}
+
+
+def test_losses_are_asked_only_when_the_program_builds_the_cash_flow() -> None:
+    inputs = build_inputs_without_cash_flow()
+    del inputs["Empresa"]["C49"]
+
+    def fill(**facts: object) -> tuple:
+        return _fill(Suggester(_book(inputs), read_values(MODEL), facts=facts), regime="Lucro Real")
+
+    values, suggestions = fill(two_balances=True, has_losses=True)
+    assert suggestions["losses_kind"].value == 1 and "padrão do programa" in suggestions["losses_kind"].origin
+    assert to_inputs(values, TODAY)["Empresa"]["C69"] == 1
+    assert "losses_kind" in problems(values | {"losses_kind": None})
+    values, _ = fill(two_balances=True, has_losses=False)
+    assert to_inputs(values | {"losses_kind": None}, TODAY)["Empresa"]["C69"] is None
+    assert "losses_kind" not in problems(values | {"losses_kind": None})
 
 
 def test_what_was_supplied_goes_to_the_log() -> None:
@@ -213,10 +238,13 @@ def test_what_was_supplied_goes_to_the_log() -> None:
 def test_facts_come_from_the_recalculated_sheet() -> None:
     recalculated = openpyxl.Workbook()
     sheet = recalculated.create_sheet("FluxoCaixa")
-    sheet["C9"], sheet["H43"], sheet["H44"] = 60, 117.0, 12.0
+    sheet["H43"], sheet["H67"], sheet["H68"], sheet["H44"] = 117.0, 4_666.67, 4_433.33, 12.0
     recalculated.create_sheet("BP")["G27"] = 188_000  # só um balanço
+    recalculated.create_sheet("DRE")["F15"] = -500
     facts = sheet_facts(_book(build_inputs_without_balance()), recalculated)
-    assert (facts["payroll_overdue"], facts["taxes_overdue"], facts["typed_balances"]) == (True, False, False)
+    assert (facts["payroll_days"], facts["taxes_days"], facts["typed_balances"]) == (117, 12, False)
+    assert facts["payroll_owed"] == pytest.approx(9_100) and facts["taxes_owed"] == 0
+    assert facts["has_losses"] is True
     assert facts["two_balances"] is False
 
 

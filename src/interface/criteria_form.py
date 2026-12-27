@@ -12,15 +12,18 @@ from src.ficha.fields import (
     DOCUMENT_FIELDS,
     EMPTY,
     FIELDS,
+    LOSSES,
     WORKING_CAPITAL_FIELDS,
     Field,
     Suggester,
     Suggestion,
     Values,
     builds_cash_flow,
+    is_overdue,
     needs_reason,
     problems,
     sectors,
+    split_by_term,
 )
 from src.interface.formatting import markdown
 
@@ -180,8 +183,9 @@ def _documents(
     st.caption(note or " ")
     if values["has_balance"] == 1 and values["has_cash_flow"] == 0:
         st.caption(
-            "**DFC montada pelo programa**, com dois balanços e a DRE. Digite na aba DFC a D&A (linha 9) e, "
-            "se houver, o pagamento de arrendamentos (linha 37)."
+            "**DFC montada pelo programa**, com dois balanços e a DRE. Digite na aba DFC a D&A (linha 9). Se houver "
+            "aluguéis no IFRS 16, digite também o pagamento de arrendamentos (aba DFC, linha 37) e a depreciação de "
+            "direito de uso (aba DRE, linha 35)."
             if builds_cash_flow(values)
             else "Sem DFC e sem dois balanços seguidos, o programa não consegue montar a DFC."
         )
@@ -195,10 +199,12 @@ def _working_capital_note(values: Values) -> str:
             "A conta aparece em Demonstrações, em Reconstrução do giro."
         )
         for name, label in (("payroll", "Salários"), ("taxes", "Impostos")):
-            if values.get(f"{name}_overdue"):
+            if is_overdue(values, name):
+                normal, late = (f"{part:,.0f}".replace(",", ".") for part in split_by_term(values, name))
                 text += (
-                    f" **{label} a pagar: {values[f'{name}_days']:.0f} dias de despesa em aberto** "
-                    f"(o normal é até {values['normal_days']:.0f})."
+                    f" **{label} a pagar: {values[f'{name}_days']:.0f} dias de despesa em aberto.** "
+                    f"Até {values[f'{name}_normal_days'] or 0:.0f} dias: {normal} mil, no giro. "
+                    f"Acima disso: {late} mil, giro ou dívida conforme a sua escolha."
                 )
         if values.get("other_companies") == 1:
             text += (
@@ -247,6 +253,8 @@ def render(
     _grid(COMPANY_FIELDS, version, values, suggestions, missing, confirmed)
     st.subheader("Documentos disponíveis", anchor=False)
     _documents(version, values, suggestions, missing, confirmed)
+    if LOSSES.applies(values):
+        _grid((LOSSES,), version, values, suggestions, missing, confirmed)
     if values["has_balance"] == 0:
         st.subheader("Capital de giro sem balanço", anchor=False)
         st.caption(_working_capital_note(values))

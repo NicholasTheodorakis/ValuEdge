@@ -8,8 +8,9 @@ CHECK_ROWS = range(8, 34)
 # Sem estes dados o valuation não é calculado, mesmo que a planilha mostre um número.
 REQUIRED_CHECKS = {
     2: (
-        "Para montar a DFC, falta digitar a D&A (aba DFC, linha 9) ou o pagamento de arrendamentos "
-        "(aba DFC, linha 37). Se for zero, digite 0."
+        "Para montar a DFC, falta digitar a D&A (aba DFC, linha 9), o pagamento de arrendamentos (aba DFC, "
+        "linha 37), a depreciação de direito de uso (aba DRE, linha 35) ou dizer na ficha de critérios o que são "
+        "as perdas da DRE. Se um valor for zero, digite 0. A aba DFCIndireta mostra o que falta (linhas 60 a 65)."
     ),
     7: "Faltam premissas no cenário ativo. Preencha na aba Premissas.",
     13: (

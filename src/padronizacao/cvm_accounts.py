@@ -206,6 +206,20 @@ def classify(statement: str, accounts: pd.DataFrame) -> tuple[dict[str, Line], l
     return lines, problems
 
 
+def long_term_dividends(accounts: pd.DataFrame) -> Line | None:
+    """Dividendos e JCP a pagar no passivo não circulante: detalhe de uma linha que já está em OPNC."""
+    found = accounts[
+        accounts["code"].str.startswith("2.02.")
+        & accounts["name_"].str.contains(r"dividendo|jcp|juros sobre (?:o )?capital", case=False)
+    ]
+    line = Line()
+    for row in found.itertuples():
+        inside = any(row.code.startswith(f"{code}.") for code in found["code"])
+        if row.value and not inside:
+            line.add(row.value, row.code)
+    return line if line.accounts else None
+
+
 def equity_movements(accounts: pd.DataFrame) -> dict[str, Line]:
     """Movimentos do PL consolidado (DMPL) para a reconciliação do modelo, sem usar diferenças."""
     lines: dict[str, Line] = {}

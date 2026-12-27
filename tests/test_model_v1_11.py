@@ -148,8 +148,9 @@ def test_late_payroll_needs_the_analyst(books: dict[str, Workbook]) -> None:
     assert status(as_giro)[24] == status(as_debt)[24] == "OK"
     assert _giro(as_giro, 17)[4:] == pytest.approx([8_800, 9_100])
     assert as_giro["DivLiquida"]["H24"].value == pytest.approx(39_770 - 6_000)  # só o caixa maior
-    assert _giro(as_debt, 17) == pytest.approx([0] * 6)
-    assert as_debt["DivLiquida"]["H24"].value == pytest.approx(39_770 - 6_000 + 9_100)
+    # Desde a v1.13, só o que passa de 60 dias é dívida: 28.000 ÷ 360 × 60 = 4.666,67 ficam no giro.
+    assert _giro(as_debt, 17)[4:] == pytest.approx([28_000 / 6] * 2)
+    assert as_debt["DivLiquida"]["H24"].value == pytest.approx(39_770 - 6_000 + 9_100 - 28_000 / 6)
     assert "em atraso" in as_debt["DivLiquida"]["B13"].value
     assert "em atraso" not in as_giro["DivLiquida"]["B13"].value
 
@@ -158,8 +159,9 @@ def test_late_taxes_as_debt(books: dict[str, Workbook]) -> None:
     book = books["impostos_divida"]
     # 6.000 ÷ (28.000 de tributos sobre vendas + 8.400 de IR) × 360
     assert book["FluxoCaixa"]["H44"].value == pytest.approx(6_000 / 36_400 * 360)
-    assert _giro(book, 19) == pytest.approx([0] * 6)
-    assert book["DivLiquida"]["H24"].value == pytest.approx(39_770 - 6_000 + 6_000)
+    # Desde a v1.13, só o que passa de 30 dias é dívida: 36.400 ÷ 360 × 30 = 3.033,33 ficam no giro.
+    assert _giro(book, 19)[4:] == pytest.approx([36_400 / 12] * 2)
+    assert book["DivLiquida"]["H24"].value == pytest.approx(39_770 - 36_400 / 12)
 
 
 def test_average_terms_without_a_cash_book(books: dict[str, Workbook]) -> None:
