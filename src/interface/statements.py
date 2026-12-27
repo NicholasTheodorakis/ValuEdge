@@ -14,18 +14,21 @@ SHEETS = {
     "Indicadores": "Indicadores",
     "Projeção": "Projecao",
 }
+INDIRECT = {"Fluxo de caixa": "DFCIndireta"}  # empresa com balanço e sem DFC
 CASH_BOOK = {"Reconstrução do giro": "FluxoCaixa"}  # só na empresa sem balanço
 FIRST_ROW = {"FluxoCaixa": 11}  # antes disso são parâmetros
-LAST_ROW = {"DivLiquida": 32, "FluxoCaixa": 60}
+LAST_ROW = {"DivLiquida": 32, "FluxoCaixa": 60, "DFCIndireta": 53}
 TITLE_COLOR = "FFDCE6F2"  # fundo das linhas de título do modelo
 COLUMNS = "CDEFGH"
-EXTRA_COLUMNS = {"Projecao": "I", "FluxoCaixa": "I"}  # ano terminal; acumulado do ano corrente
+EXTRA_COLUMNS = {"Projecao": "I", "FluxoCaixa": "I", "DFCIndireta": "I"}  # ano terminal; acumulado do ano corrente
 
 
 def available(values: Workbook) -> dict[str, str]:
     """Demonstrações que fazem sentido para a empresa: {nome na tela: aba}."""
-    rebuilt = values["Empresa"]["C63"].value == "Fluxo de caixa"
-    return SHEETS | (CASH_BOOK if rebuilt else {})
+    company = values["Empresa"]
+    rebuilt = company["C63"].value == "Fluxo de caixa"
+    built = company["C65"].value == "Método indireto"
+    return SHEETS | (INDIRECT if built else {}) | (CASH_BOOK if rebuilt else {})
 
 
 def statement(values: Workbook, formulas: Workbook, sheet_name: str, hide_empty: bool) -> pd.DataFrame:
@@ -40,7 +43,7 @@ def statement(values: Workbook, formulas: Workbook, sheet_name: str, hide_empty:
             continue
         cells = [sheet[f"{column}{row}"].value for column in columns]
         is_title = formats[f"B{row}"].fill.fgColor.rgb == TITLE_COLOR
-        is_proof = sheet_name == "FluxoCaixa" and label.startswith("Checagem")  # zero é a resposta certa
+        is_proof = sheet_name in ("FluxoCaixa", "DFCIndireta") and label.startswith("Checagem")  # zero é a resposta certa
         if hide_empty and not (is_title or is_proof) and all(cell in (None, "", 0) for cell in cells):
             continue
         shown = [

@@ -4,9 +4,13 @@ from dataclasses import dataclass
 
 from openpyxl.workbook import Workbook
 
-CHECK_ROWS = range(8, 33)
+CHECK_ROWS = range(8, 34)
 # Sem estes dados o valuation não é calculado, mesmo que a planilha mostre um número.
 REQUIRED_CHECKS = {
+    2: (
+        "Para montar a DFC, falta digitar a D&A (aba DFC, linha 9) ou o pagamento de arrendamentos "
+        "(aba DFC, linha 37). Se for zero, digite 0."
+    ),
     7: "Faltam premissas no cenário ativo. Preencha na aba Premissas.",
     13: (
         "Falta preencher o WACC, o valor terminal ou, na companhia aberta, o número de ações "
@@ -24,9 +28,14 @@ REQUIRED_CHECKS = {
         "caixa de cada ano na aba BP, linha 8) ou, se não houver, os prazos médios na ficha de critérios."
     ),
     24: "Há salários ou impostos em atraso. Escolha na ficha de critérios: capital de giro ou dívida.",
+    26: (
+        "Responda na ficha de critérios se a DRE inclui SPEs ou outras empresas que não estão no fluxo de caixa. "
+        "Elas ficam fora do capital de giro."
+    ),
 }
 # Confirmações manuais do analista: número da checagem -> célula onde se digita 0.
 MANUAL_CHECKS = {16: "D23", 17: "D24"}
+CASH_TOLERANCE = 1  # R$ mil: abaixo disso é arredondamento
 NO_DATA = "SEM DADOS"  # a empresa não tem o documento: a checagem não se aplica
 # Sem balanço, estes saldos da aba BP precisam ser digitados; vazios, a planilha os trataria como zero.
 CASH_CELLS = ("H8", "H9", "H18")
@@ -68,6 +77,33 @@ def blocking_reasons(checks: list[Check]) -> list[str]:
         if check.number in REQUIRED_CHECKS and check.status == "PENDENTE"
     ]
     return reasons
+
+
+def unexplained_equity(workbook: Workbook) -> list[str]:
+    """Na DFC montada pelo programa, diferença de caixa é movimento do PL sem explicação: vira pergunta."""
+    if workbook["Empresa"]["C65"].value != "Método indireto":
+        return []
+    if workbook["Checagens"]["F8"].value == "ERRO":  # o balanço não fecha: a diferença pode vir dele
+        return []
+    sheet = workbook["DFCIndireta"]
+    questions = []
+    for column in "DEFGI":
+        gap = sheet[f"{column}48"].value
+        if not isinstance(gap, (int, float)) or abs(gap) <= CASH_TOLERANCE:
+            continue
+        year = "No ano corrente" if column == "I" else f"Em {sheet[f'{column}5'].value}"
+        where = "aba DFCIndireta, linhas 57 a 59" if column == "I" else "aba BP, linhas 70 a 72"
+        amount = f"R$ {abs(gap):,.0f} mil".replace(",", ".")
+        moved, question = (
+            ("a menos", "dividendos, retirada dos sócios ou ajuste de anos anteriores")
+            if gap > 0
+            else ("a mais", "aporte dos sócios ou ajuste de anos anteriores")
+        )
+        questions.append(
+            f"{year}, o PL variou {amount} {moved} do que o lucro e os movimentos informados explicam. "
+            f"Pergunte à empresa se houve {question} e digite o valor ({where})."
+        )
+    return questions
 
 
 def missing_without_balance(workbook: Workbook) -> list[str]:

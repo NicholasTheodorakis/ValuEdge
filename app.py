@@ -23,10 +23,11 @@ from src.ficha.fields import (
     confirmed_on,
     criteria_entries,
     read_values,
+    sheet_facts,
     to_inputs,
-    working_capital_facts,
 )
 from src.ficha.memory import CriteriaMemory
+from src.ficha.sources import cash_flow_source
 from src.interface import criteria_form, football_field, statements
 from src.interface.formatting import markdown, number, per_share, percent, shown_value, thousands_to_text
 from src.valuation.assumptions import (
@@ -183,7 +184,7 @@ def criteria_tab(book: Workbook, inputs_book: Workbook, results: Results, just_c
         return recalled[cnpj, name]
 
     from_cvm = str(state.source).startswith("cvm:")
-    facts = working_capital_facts(inputs_book, book)
+    facts = sheet_facts(inputs_book, book)
     suggester = Suggester(inputs_book, model_defaults(), from_cvm, recall, facts)
     answer = partial(show_confirmed, results) if just_confirmed else None
     submission = criteria_form.render(suggester, state.version, answer)
@@ -198,7 +199,11 @@ def criteria_tab(book: Workbook, inputs_book: Workbook, results: Results, just_c
         )
     ]
     try:
-        save(to_inputs(submission.values, today) | write_log(inputs_book, entries, today))
+        save(
+            to_inputs(submission.values, today)
+            | write_log(inputs_book, entries, today)
+            | cash_flow_source(inputs_book, submission.values, today)
+        )
     except ValueError as error:
         st.error(str(error))
         return

@@ -137,10 +137,11 @@ def test_checks_without_balance_have_no_data(books: dict[str, Workbook]) -> None
     assert {number for number, value in checks.items() if value == "SEM DADOS"} == {1, 2, 3, 5, 20}
 
 
-def test_checks_without_cash_flow_have_no_data(books: dict[str, Workbook]) -> None:
+def test_company_without_cash_flow_is_asked_for_the_depreciation(books: dict[str, Workbook]) -> None:
+    # Desde a v1.12 o modelo monta a DFC com os dois balanços; só a D&A o balanço não mostra.
     checks = status(books["sem_dfc"])
-    assert {number for number, value in checks.items() if value == "SEM DADOS"} == {2}
-    assert "ERRO" not in checks.values()
+    assert checks[2] == "PENDENTE"
+    assert not {"SEM DADOS", "ERRO"} & set(checks.values())
 
 
 def test_company_without_balance_needs_the_balances_typed(books: dict[str, Workbook]) -> None:

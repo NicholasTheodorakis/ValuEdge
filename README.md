@@ -12,7 +12,7 @@ Em desenvolvimento. MVP previsto para março de 2027.
 
 | Etapa | Situação |
 |---|---|
-| Modelo padrão de Excel (DRE, BP, DFC, WACC, DCF, comparáveis, transações, football field, checagens) | Pronto, v1.11 |
+| Modelo padrão de Excel (DRE, BP, DFC, WACC, DCF, comparáveis, transações, football field, checagens) | Pronto, v1.12 |
 | Preencher o modelo sem sobrescrever fórmulas | Pronto |
 | Recalcular o modelo e ler os resultados | Pronto |
 | Ler dados abertos da CVM (DFP e ITR) | Pronto para a primeira empresa (WEG) |
@@ -20,6 +20,7 @@ Em desenvolvimento. MVP previsto para março de 2027.
 | Painel: anexar planilha no formato do modelo, mudar premissas, ver resultado e checagens, baixar o Excel | Primeira versão pronta |
 | Ficha de critérios: o analista confirma as escolhas antes do cálculo | Parte A pronta |
 | Empresa sem balanço: capital de giro reconstruído por DRE − caixa ou por prazos médios | Pronto, testado só com empresa fictícia |
+| Empresa sem DFC: DFC montada pelo método indireto, com dois balanços e a DRE | Pronto, testado só com empresa fictícia |
 | Estrutura do pitchbook | A fazer |
 
 ## Como os números são conferidos

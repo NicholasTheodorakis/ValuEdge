@@ -10,7 +10,7 @@ import pytest
 from openpyxl.workbook import Workbook
 
 from src.config import MODEL_PATH
-from src.entrada.example_company import build_inputs_without_balance
+from src.entrada.example_company import build_inputs_without_balance, build_inputs_without_cash_flow
 from src.excel.writer import Inputs
 from src.ficha.fields import (
     CLOSED,
@@ -22,10 +22,11 @@ from src.ficha.fields import (
     problems,
     read_values,
     sectors,
+    sheet_facts,
     to_inputs,
-    working_capital_facts,
 )
 from src.ficha.memory import CriteriaMemory
+from src.ficha.sources import cash_flow_source
 from src.valuation.assumptions import write_log
 from src.valuation.results import apply_inputs
 from tests.helpers import example_inputs
@@ -213,8 +214,54 @@ def test_facts_come_from_the_recalculated_sheet() -> None:
     recalculated = openpyxl.Workbook()
     sheet = recalculated.create_sheet("FluxoCaixa")
     sheet["C9"], sheet["H43"], sheet["H44"] = 60, 117.0, 12.0
-    facts = working_capital_facts(_book(build_inputs_without_balance()), recalculated)
+    recalculated.create_sheet("BP")["G27"] = 188_000  # só um balanço
+    facts = sheet_facts(_book(build_inputs_without_balance()), recalculated)
     assert (facts["payroll_overdue"], facts["taxes_overdue"], facts["typed_balances"]) == (True, False, False)
+    assert facts["two_balances"] is False
+
+
+def test_other_companies_are_asked_only_when_the_cash_book_is_used() -> None:
+    inputs = build_inputs_without_balance()
+    inputs["Empresa"] |= {"C49": None, "C66": None}
+    suggester = Suggester(_book(inputs), read_values(MODEL), facts={"typed_balances": False})
+    values, suggestions = _fill(suggester, regime="Lucro Real", tax_rate=0.34)
+    assert set(problems(values)) == {"other_companies"}  # sem resposta, a ficha não é confirmada
+    answered = values | {"other_companies": 1}
+    logged = {name: (value, why) for name, value, why, _ in criteria_entries(None, answered, suggestions, "")}
+    question = "A DRE inclui SPEs ou outras empresas que não estão no fluxo de caixa?"
+    assert logged[question] == ("Sim", "Informado pelo analista")  # é um fato: não pede justificativa
+    assert to_inputs(answered, TODAY)["Empresa"]["C66"] == 1
+    # Sem o fluxo de caixa, a pergunta some e a célula fica vazia.
+    assert to_inputs(answered | {"has_cash_book": 0}, TODAY)["Empresa"]["C66"] is None
+
+
+# ---------- Empresa com balanço e sem DFC ----------
+
+def test_cash_flow_built_by_the_program_is_logged_and_marked_in_sources() -> None:
+    inputs = build_inputs_without_cash_flow()
+    inputs["Empresa"] |= {"C36": None, "C49": None}
+    book = _book(inputs)
+    values, suggestions = _fill(Suggester(book, read_values(MODEL), facts={"two_balances": True}))
+    assert (values["has_balance"], values["has_cash_flow"]) == (1, 0)  # só D&A e arrendamentos não são uma DFC
+    logged = {name: value for name, value, _, _ in criteria_entries(None, values, suggestions, "")}
+    assert logged["DFC"] == "Montada: dois balanços e a DRE"
+
+    marked = cash_flow_source(book, values, TODAY)["Fontes"]
+    assert (marked["B7"], marked["F7"]) == ("DFCIndireta", "Montada pelo programa (método indireto)")
+    for address, value in marked.items():
+        book["Fontes"][address].value = value
+    assert cash_flow_source(book, values, TODAY) == {}  # não repete a linha
+    # A empresa mandou a DFC depois: a marca sai.
+    erased = cash_flow_source(book, values | {"has_cash_flow": 1}, TODAY)["Fontes"]
+    assert set(erased) == set(marked) and set(erased.values()) == {None}
+
+
+def test_one_balance_sheet_is_not_enough_to_build_the_cash_flow() -> None:
+    values, suggestions = _fill(
+        Suggester(_book(build_inputs_without_cash_flow()), read_values(MODEL), facts={"two_balances": False})
+    )
+    assert "DFC" not in {row[0] for row in criteria_entries(None, values, suggestions, "")}
+    assert cash_flow_source(MODEL, values, TODAY) == {}
 
 
 # ---------- Memória ----------

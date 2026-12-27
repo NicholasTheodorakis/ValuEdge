@@ -107,6 +107,7 @@ def build_inputs_without_balance() -> Inputs:
     """
     inputs = build_inputs()
     company = {**inputs["Empresa"], "C4": "Empresa Fictícia Fechada Ltda.", "C39": 2, "C35": 0, "C36": 0, "C52": 1}
+    company["C66"] = 0  # nenhuma SPE na DRE
     for cell in ("C5", "C16", "C17"):
         del company[cell]
     # Caixa de todos os anos; dívida, arrendamentos, coligadas e minoritários informados pelo analista.
@@ -130,6 +131,21 @@ def build_inputs_without_balance() -> Inputs:
         book[f"{col}36"] = inventory
     kept = {name: cells for name, cells in inputs.items() if name != "FootballField"}
     return kept | {"Empresa": company, "BP": balance, "DFC": cash_flow, "FluxoCaixa": book}
+
+
+def build_inputs_without_cash_flow() -> Inputs:
+    """A mesma empresa, fechada, com balanço e sem DFC: só a D&A e os arrendamentos foram informados.
+
+    A DFC montada pelo método indireto precisa dar os mesmos fluxos da DFC que ficou de fora.
+    """
+    inputs = build_inputs()
+    company = {**inputs["Empresa"], "C4": "Empresa Fictícia sem DFC Ltda.", "C39": 2, "C36": 0}
+    for cell in ("C5", "C16", "C17"):
+        del company[cell]
+    informed = {cell: value for cell, value in inputs["DFC"].items() if int(cell[1:]) in (9, 37)}
+    dividends = round(CASH_FLOW[38] * FLOW_FACTOR["I"], 2)  # declarados e pagos no ano corrente
+    kept = {name: cells for name, cells in inputs.items() if name != "FootballField"}
+    return kept | {"Empresa": company, "DFC": informed, "DFCIndireta": {"I57": dividends}}
 
 
 def build_inputs() -> Inputs:

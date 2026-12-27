@@ -1,5 +1,6 @@
 """O preenchimento do modelo nunca sobrescreve fórmulas nem o próprio modelo."""
 
+import subprocess
 from pathlib import Path
 
 import openpyxl
@@ -47,5 +48,21 @@ def test_blocked_libreoffice_gets_a_clear_message(tmp_path: Path, monkeypatch: p
         raise PermissionError(5, "Acesso negado")
 
     monkeypatch.setattr("src.excel.recalculate.subprocess.run", denied)
+    monkeypatch.setattr("src.excel.recalculate.RETRY_WAITS", (0, 0))
     with pytest.raises(RuntimeError, match="espere alguns segundos"):
         recalculate(MODEL_PATH, tmp_path)
+
+
+def test_brief_refusal_is_tried_again(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    real, calls = subprocess.run, []
+
+    def denied_once(*args: object, **kwargs: object) -> object:
+        calls.append(args)
+        if len(calls) == 1:
+            raise PermissionError(5, "Acesso negado")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("src.excel.recalculate.subprocess.run", denied_once)
+    monkeypatch.setattr("src.excel.recalculate.RETRY_WAITS", (0,))
+    assert recalculate(MODEL_PATH, tmp_path).is_file()
+    assert len(calls) == 2

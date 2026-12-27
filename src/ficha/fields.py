@@ -86,16 +86,23 @@ def _without_balance(values: Values) -> bool:
     return values.get("has_balance") == 0
 
 
+def builds_cash_flow(values: Values) -> bool:
+    """Com dois balanços e sem DFC, o modelo monta a DFC pelo método indireto."""
+    return values.get("has_balance") == 1 and values.get("has_cash_flow") == 0 and bool(values.get("two_balances"))
+
+
 def _uses_days(values: Values) -> bool:
     """Sem balanço, sem fluxo de caixa e sem saldos digitados na aba BP: o giro sai dos prazos médios."""
     return _without_balance(values) and values.get("has_cash_book") == 0 and not values.get("typed_balances")
 
 
+def _uses_cash_book(values: Values) -> bool:
+    return _without_balance(values) and values.get("has_cash_book") == 1
+
+
 def _overdue(name: str) -> Callable[[Values], bool]:
     """Saldo reconstruído acima do prazo normal: o analista diz se é giro ou dívida."""
-    return lambda values: (
-        _without_balance(values) and values.get("has_cash_book") == 1 and bool(values.get(f"{name}_overdue"))
-    )
+    return lambda values: _uses_cash_book(values) and bool(values.get(f"{name}_overdue"))
 
 
 COMPANY_FIELDS = (
@@ -128,7 +135,15 @@ DEBT_HELP = (
     "Em Dívida, o saldo inteiro sai do capital de giro e entra na dívida líquida. "
     "Nesse caso, revise 'Outros itens de giro' nas Premissas: o histórico deixa de incluir esse saldo."
 )
+# Fato que o analista informa, não uma premissa: não pede justificativa nem traz sugestão do programa.
+OTHER_COMPANIES = Field(
+    "other_companies", "C66", "A DRE inclui SPEs ou outras empresas que não estão no fluxo de caixa?", YES_NO,
+    applies=_uses_cash_book,
+    help="Regra: a DRE e o caixa usam o mesmo perímetro. O que não passa pelo caixa enviado pela empresa "
+    "fica fora do capital de giro.",
+)
 WORKING_CAPITAL_FIELDS = (
+    OTHER_COMPANIES,
     Field(
         "receivable_days", "C57", "Prazo médio de recebimento (dias)", days=True, applies=_uses_days,
         help="Contas a receber = receita × prazo ÷ dias do ano.",
@@ -228,12 +243,13 @@ def found_documents(workbook: Workbook) -> Values:
     }
 
 
-def working_capital_facts(workbook: Workbook, recalculated: Workbook) -> Values:
-    """O que a planilha já mostra sobre o giro sem balanço e decide quais perguntas aparecem."""
+def sheet_facts(workbook: Workbook, recalculated: Workbook) -> Values:
+    """O que a planilha já mostra e decide quais perguntas e avisos aparecem na ficha."""
     typed = any(workbook["BP"][cell].value is not None for cell in ("G10", "G11", "G30"))
     by_days = any(workbook[SHEET][f"C{row}"].value is not None for row in range(57, 61))
     cash_book = recalculated["FluxoCaixa"]
     facts: Values = {"typed_balances": typed and not by_days, "normal_days": cash_book["C9"].value or 0}
+    facts["two_balances"] = all(recalculated["BP"][cell].value for cell in ("F27", "G27"))
     for name, cell in (("payroll", "H43"), ("taxes", "H44")):
         days = cash_book[cell].value
         facts[f"{name}_days"] = days if isinstance(days, (int, float)) else 0
@@ -351,7 +367,7 @@ def to_inputs(values: Values, today: date) -> Inputs:
 
 def needs_reason(field: Field, suggestion: Suggestion) -> bool:
     """Setor ou regime sem sugestão é um fato que o analista informa; alíquota e giro são premissas."""
-    premise = field.key == "tax_rate" or field in WORKING_CAPITAL_FIELDS
+    premise = field.key == "tax_rate" or (field in WORKING_CAPITAL_FIELDS and field != OTHER_COMPANIES)
     return field.criterion and (premise or suggestion.value not in (None, ""))
 
 
@@ -397,6 +413,8 @@ def supplied(values: Values) -> list[tuple[str, str, str, str]]:
             ("Capital de giro do último exercício", origin[0], "Empresa sem balanço", origin[1]),
             ("Caixa e dívida na data-base", "Informados pelo analista", "Empresa sem balanço", "Aba BP"),
         ]
+    if builds_cash_flow(values):
+        entries.append(("DFC", "Montada: dois balanços e a DRE", "Empresa sem DFC", "Aba DFCIndireta"))
     year, reference = values.get("last_year"), values.get("reference")
     if values.get("has_current_year") == 0 and year and reference and reference > date(year, 12, 31):
         entries.append(("LTM", "Último exercício completo", "Sem o realizado do ano corrente", "Aba DRE"))

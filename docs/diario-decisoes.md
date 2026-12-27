@@ -2,6 +2,34 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 27/12/2026 — Mesmo perímetro na DRE e no caixa: SPEs fora do capital de giro
+
+- **Decisão do Nicholas (regra geral):** o capital de giro reconstruído usa o mesmo perímetro nos dois lados, DRE e caixa. O que não passa pelo caixa enviado pela empresa fica fora.
+- **O problema:** o resultado das SPEs já tinha linha própria, mas o IR/CSLL delas não. Com a DRE consolidada, o imposto das SPEs virava "IR/CSLL a pagar" da empresa e entrava no giro. A prova do caixa fechava mesmo assim, porque o erro aparece igual no saldo e na variação.
+- **A correção (modelo v1.12):** `FluxoCaixa`, linha 22, "do qual: IR/CSLL de SPEs e outras empresas". Sai do saldo, da prova do caixa e da conta de dias de impostos em atraso.
+- **Para não depender de alguém perceber:**
+  - pergunta obrigatória na ficha, "A DRE inclui SPEs ou outras empresas que não estão no fluxo de caixa?". Sem resposta, o valuation não sai;
+  - checagem 26: ALERTA quando a resposta é sim e nenhuma linha está marcada;
+  - a mesma checagem também dá ALERTA quando o resultado das SPEs foi digitado e o IR/CSLL ficou vazio em algum ano, que foi o caso que revelou o problema. Sem imposto, digita-se 0.
+
+## 27/12/2026 — Modelo v1.12: DFC pelo método indireto
+
+- **Para quem:** empresa que tem balanço e DRE e não tem DFC. É o caso comum da empresa fechada.
+- **Como funciona:** aba nova `DFCIndireta`, com as mesmas linhas da aba DFC, toda em fórmula. Cada linha do balanço entra em um lugar só: giro, investimento ou financiamento. Precisa de dois balanços seguidos.
+- **O que o balanço não mostra e o analista digita:** a D&A (aba DFC, linha 9) e o pagamento de arrendamentos (aba DFC, linha 37). Sem eles, a checagem 2 fica PENDENTE e o valuation não sai. Se for zero, digita 0.
+- **Prova:** o caixa montado precisa bater com o caixa do balanço. Quando não bate, a diferença é um movimento do PL que o lucro não explica (dividendo, retirada de sócio, aporte). A checagem 2 dá ERRO e o programa mostra o ano, o valor e a pergunta para a empresa. Nada é ajustado em silêncio.
+- **Limite da prova:** ela confere o total, não a divisão entre as linhas. Uma conta classificada na linha errada do balanço passa por ela.
+- **Simplificações:**
+  - juros tratados como pagos no ano e mostrados no caixa operacional;
+  - capex líquido da venda de ativos, porque o balanço só mostra a variação;
+  - primeiro ano vazio, por falta do balanço anterior;
+  - LTM vazio quando há ano corrente, por falta do balanço do mesmo período do ano anterior.
+- **Onde aparece:** em `Empresa!C65` (origem da DFC), no aviso de informação reduzida, no painel (Demonstrações, "Fluxo de caixa"), na LogPremissas e em uma linha da aba Fontes. Se a empresa mandar a DFC depois, a linha da aba Fontes sai.
+- **Indicadores e capex histórico** passam a ler a DFC certa: a da empresa, a montada ou o fluxo de caixa. Sem nenhuma delas, ficam vazios, e não zero.
+- **Conferência:** a empresa fictícia sem DFC chega aos mesmos capex, giro, impostos, dividendos e caixa final da DFC que ficou de fora, e ao mesmo equity value (R$ 182.139 mil). O caixa operacional de 2025 é R$ 26.080 mil, contra R$ 30.700 mil na original: a diferença de R$ 4.620 mil são os juros, que a original mostra no financiamento. Em outro teste, todas as linhas do balanço variam ao mesmo tempo e a DFC fecha. Com DFC, nenhum número muda da v1.11 para a v1.12. Em sete casos, incluindo os de SPEs, 2.381 de 2.381 fórmulas iguais no Excel e no LibreOffice, sem erro. Gráfico idêntico. 312 testes passam.
+- **LibreOffice bloqueado:** quando o Windows recusa abri-lo, o programa agora espera e tenta de novo até três vezes antes de avisar.
+- Só dados fictícios. Script: `modelo/scripts/criar_v1_12.py`. Planilhas preenchidas em versões anteriores precisam ser copiadas para a v1.12.
+
 ## 22/12/2026 — Modelo v1.11: capital de giro sem balanço e informação reduzida
 
 - **Pedido do Nicholas (opção A):** sem balanço, o programa reconstrói o capital de giro por DRE − caixa, em vez de parar e pedir os saldos.

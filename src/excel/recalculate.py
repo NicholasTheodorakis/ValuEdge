@@ -2,9 +2,12 @@
 
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from src.config import libreoffice_path
+
+RETRY_WAITS = (3, 8, 15)  # segundos; a recusa do Windows costuma passar sozinha
 
 # Sem isto, o LibreOffice pode reaproveitar valores antigos gravados no arquivo.
 # 0 = recalcular sempre ao abrir.
@@ -17,6 +20,21 @@ _PROFILE_SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
 </item>
 </oor:items>
 """
+
+
+def _run(command: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
+    """Abre o LibreOffice. Se o Windows recusar por um instante, espera e tenta de novo."""
+    refused = None
+    for wait in (0, *RETRY_WAITS):
+        time.sleep(wait)
+        try:
+            return subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=timeout)
+        except PermissionError as error:
+            refused = error
+    raise RuntimeError(
+        "O Windows não deixou abrir o LibreOffice. Costuma ser o antivírus e passar sozinho: "
+        "espere alguns segundos e tente de novo."
+    ) from refused
 
 
 def recalculate(source: Path, output_dir: Path, timeout: int = 180) -> Path:
@@ -41,28 +59,19 @@ def recalculate_many(sources: list[Path], output_dir: Path, timeout: int = 180) 
         (profile / "user" / "registrymodifications.xcu").write_text(
             _PROFILE_SETTINGS, encoding="utf-8"
         )
-        try:
-            result = subprocess.run(
-                [
-                    str(libreoffice_path()),
-                    f"-env:UserInstallation={profile.as_uri()}",
-                    "--headless",
-                    "--convert-to",
-                    "xlsx:Calc MS Excel 2007 XML",
-                    "--outdir",
-                    str(converted_dir),
-                    *(str(source.resolve()) for source in sources),
-                ],
-                capture_output=True,
-                text=True,
-                errors="replace",
-                timeout=timeout,
-            )
-        except PermissionError as error:
-            raise RuntimeError(
-                "O Windows não deixou abrir o LibreOffice. Costuma ser o antivírus e passar sozinho: "
-                "espere alguns segundos e tente de novo."
-            ) from error
+        result = _run(
+            [
+                str(libreoffice_path()),
+                f"-env:UserInstallation={profile.as_uri()}",
+                "--headless",
+                "--convert-to",
+                "xlsx:Calc MS Excel 2007 XML",
+                "--outdir",
+                str(converted_dir),
+                *(str(source.resolve()) for source in sources),
+            ],
+            timeout,
+        )
         for source in sources:
             converted = converted_dir / f"{source.stem}.xlsx"
             if result.returncode != 0 or not converted.is_file():

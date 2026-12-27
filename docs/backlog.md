@@ -43,9 +43,11 @@
 - [x] Aviso "informação reduzida" no Excel e no painel quando faltar documento. (modelo v1.11, 22/12/2026)
 - [ ] Aviso "informação reduzida" nos slides do pitchbook, quando o gerador existir.
 - [x] Reconstruir o capital de giro sem balanço (DRE − caixa, ou prazos médios da ficha). (modelo v1.11, 22/12/2026)
-- [ ] Validar a reconstrução do giro com uma empresa fechada real, autorizada pelo Nicholas.
+- [x] Validar a reconstrução do giro com uma empresa fechada real, autorizada pelo Nicholas. (23/12/2026)
 - [ ] Preencher a aba FluxoCaixa a partir do Excel da empresa (hoje, digitada). Entra com a leitura do Excel do cliente.
-- [ ] Montar a DFC pelo método indireto a partir de dois balanços e da DRE, para a empresa com balanço e sem DFC, e marcar isso na aba Fontes.
+- [x] Montar a DFC pelo método indireto a partir de dois balanços e da DRE, para a empresa com balanço e sem DFC, e marcar isso na aba Fontes. (modelo v1.12, 27/12/2026)
+- [ ] Validar a DFC indireta com uma empresa real que tenha publicado a própria DFC (ex.: a WEG, pelos dados da CVM).
+- [x] Aba FluxoCaixa: linha própria para o IR/CSLL de SPEs e de outras empresas, com pergunta na ficha e checagem 26. (Nicholas, 27/12/2026; modelo v1.12)
 - [x] Marcar no painel se a empresa tem balanço e DFC. (ficha de critérios, 22/12/2026)
 
 ## Próximas etapas

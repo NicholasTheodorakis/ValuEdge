@@ -7,16 +7,17 @@ import streamlit as st
 
 from src.excel.writer import CellValue
 from src.ficha.fields import (
-    EMPTY,
     COMPANY_FIELDS,
     CRITERIA_FIELDS,
     DOCUMENT_FIELDS,
+    EMPTY,
     FIELDS,
     WORKING_CAPITAL_FIELDS,
     Field,
     Suggester,
     Suggestion,
     Values,
+    builds_cash_flow,
     needs_reason,
     problems,
     sectors,
@@ -177,6 +178,13 @@ def _documents(
         f"o que há na {suggestions['has_income'].origin}", missing.get("has_income"), confirmed,
     )
     st.caption(note or " ")
+    if values["has_balance"] == 1 and values["has_cash_flow"] == 0:
+        st.caption(
+            "**DFC montada pelo programa**, com dois balanços e a DRE. Digite na aba DFC a D&A (linha 9) e, "
+            "se houver, o pagamento de arrendamentos (linha 37)."
+            if builds_cash_flow(values)
+            else "Sem DFC e sem dois balanços seguidos, o programa não consegue montar a DFC."
+        )
 
 
 def _working_capital_note(values: Values) -> str:
@@ -192,6 +200,11 @@ def _working_capital_note(values: Values) -> str:
                     f" **{label} a pagar: {values[f'{name}_days']:.0f} dias de despesa em aberto** "
                     f"(o normal é até {values['normal_days']:.0f})."
                 )
+        if values.get("other_companies") == 1:
+            text += (
+                " **SPEs e outras empresas:** digite na aba FluxoCaixa o resultado delas (linha 17) e o IR/CSLL "
+                "delas (linha 22). Os dois ficam fora do giro."
+            )
         return text
     if values.get("typed_balances"):
         return "Usa os saldos digitados na aba BP (contas a receber, estoques e fornecedores)."

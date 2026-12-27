@@ -8,7 +8,11 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 from src.config import MODEL_PATH, ROOT
-from src.entrada.example_company import build_inputs, build_inputs_without_balance
+from src.entrada.example_company import (
+    build_inputs,
+    build_inputs_without_balance,
+    build_inputs_without_cash_flow,
+)
 from src.entrada.model_file import find_problem
 from src.interface.formatting import like_excel, number, percent, thousands_to_text
 from src.valuation.results import apply_inputs
@@ -138,6 +142,38 @@ def test_company_without_balance_shows_the_reduced_information_warning() -> None
     assert rebuilt.loc["Capital de giro reconstruído", "2025"] == "21.000"
 
 
+def test_company_without_cash_flow_shows_the_statement_built_by_the_program() -> None:
+    app = _run(apply_inputs(MODEL_PATH.read_bytes(), build_inputs_without_cash_flow()))
+    assert not app.exception
+    assert "182,1" in _metric(app, "Equity value total (DCF)")
+    assert any("DFC montada pelo programa: dois balanços" in item.value for item in app.warning)
+    assert any("**DFC montada pelo programa**" in item.value for item in app.caption)
+    view = next(item for item in app.segmented_control if item.label == "Demonstração")
+    view.set_value("Fluxo de caixa").run()
+    assert not app.exception
+    tables = [item.value.set_index("R$ mil") for item in app.dataframe if "R$ mil" in item.value]
+    built = next(table for table in tables if "Caixa no fim do período" in table.index)
+    assert built.loc["Caixa líquido das atividades operacionais", "2025"] == "26.080"
+    assert built.loc["Caixa no fim do período", "2025"] == "41.000"
+
+
+def test_confirming_the_form_marks_the_built_cash_flow_in_sources() -> None:
+    inputs = build_inputs_without_cash_flow()
+    del inputs["Empresa"]["C49"]  # ficha ainda não confirmada
+    app = _run(apply_inputs(MODEL_PATH.read_bytes(), inputs))
+    assert not app.metric
+    _form(app, "segmented_control", "Regime tributário").set_value("Real").run()
+    assert _form(app, "number_input", "Alíquota de IR/CSLL de longo prazo (%)").value == 34
+    next(item for item in app.button if item.label == "Confirmar ficha").click().run()
+    assert not app.exception
+    assert "182,1" in _metric(app, "Equity value total (DCF)")
+    saved = openpyxl.load_workbook(BytesIO(app.session_state["data"]))
+    assert saved["Fontes"]["B7"].value == "DFCIndireta"
+    assert saved["Fontes"]["F7"].value == "Montada pelo programa (método indireto)"
+    logged = {row[0].value: row[3].value for row in saved["LogPremissas"]["C7:F40"] if row[0].value}
+    assert logged["DFC"] == "Montada: dois balanços e a DRE"
+
+
 def test_upload_shows_the_attached_company() -> None:
     app = _run()
     app.radio[0].set_value("Anexar planilha").run()
@@ -166,14 +202,16 @@ def test_error_blocks_the_valuation() -> None:
 
 
 def test_missing_document_is_shown_without_blocking() -> None:
-    app = _run(_example(Empresa={"C36": 0}))  # empresa sem DFC
+    # Sem DFC e com um balanço só, não há como montar a DFC.
+    older = {cell: None for cell in build_inputs()["BP"] if cell[0] in "CDEF"}
+    app = _run(_example(Empresa={"C36": 0}, BP=older))
     assert _metric(app, "Valor por ação (DCF)") == "R$ 18,21"
     checks = next(item.value for item in app.dataframe if "Checagem" in item.value.columns)
     row = checks[checks["Checagem"] == "Caixa final da DFC = caixa do balanço"].iloc[0]
     assert row["Status"] == "➖ Sem dados"
     assert "não tem o documento" in row["O que fazer"]
-    # Sem a DFC, só o alerta de informação reduzida conta; a checagem sem dados, não.
-    assert "Checagens (1)" in [tab.label for tab in app.tabs]
+    # Contam os alertas de informação reduzida e do PL sem os anos anteriores; a checagem sem dados, não.
+    assert "Checagens (2)" in [tab.label for tab in app.tabs]
     assert any("Informação reduzida" in item.value for item in app.warning)
 
 
