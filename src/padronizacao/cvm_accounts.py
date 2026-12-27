@@ -11,6 +11,7 @@ import pandas as pd
 
 SKIP = "IGNORAR"  # totais e itens que o modelo calcula sozinho
 PROFIT, EQUITY_METHOD = "LUCRO_BASE", "EQUIVALENCIA"
+INCOME_TAX = "IR_TOTAL"  # imposto da DRE somado de volta numa linha só, corrente e diferido juntos
 TOLERANCE = 5.0  # R$ mil, arredondamento
 
 ROOTS = {
@@ -21,7 +22,8 @@ ROOTS = {
 }
 
 # (código da conta, trecho da descrição, código padrão). Vale a primeira regra que casar.
-RULES: dict[str, tuple[tuple[str, str, str], ...]] = {
+# Sem código padrão (None), a conta mistura itens e vai para o que sobra do grupo, com revisão do analista.
+RULES: dict[str, tuple[tuple[str, str, str | None], ...]] = {
     "BPA": (
         (r"1\.01\.01", "", "CX"),
         (r"1\.01\.02", "", "APF"),
@@ -77,18 +79,19 @@ RULES: dict[str, tuple[tuple[str, str, str], ...]] = {
     "DFC": (
         (r"6\.01\.01\..*", r"^(lucro|preju[ií]zo|resultado).*(antes|l[ií]quido|per[ií]odo)", PROFIT),
         (r"6\.01\..*", r"equival[eê]ncia patrimonial", EQUITY_METHOD),
-        (r"6\.01\.01\..*", r"deprecia[cç][aã]o", "DDA"),
+        (r"6\.01\.01\..*", r"deprecia[cç]([aã]o|[oõ]es)", "DDA"),
         (r"6\.01\.01\..*", r"aliena[cç][aã]o|venda de", "DGAN"),
         (r"6\.01\.01\..*", r"imposto.*diferido|diferido.*imposto", "DIRD"),
+        (r"6\.01\.01\..*", r"^imposto de renda e contribui[cç][aã]o social$", INCOME_TAX),
         (r"6\.01\.01\..*", r"juros|rendimento|derivativos|varia[cç][aã]o cambial", "DJUR"),
         (r"6\.01\.02\..*", r"adiantamentos? de clientes|outras contas", "DOCG"),
         (r"6\.01\.02\..*", r"clientes|contas a receber", "DCR"),
         (r"6\.01\.02\..*", r"estoques", "DEST"),
         (r"6\.01\.02\..*", r"fornecedores", "DFORN"),
-        (r"6\.01\..*", r"imposto de renda.*pag", "DIRP"),
+        (r"6\.01\..*", r"imposto de renda.*pag|pagamento.*imposto de renda", "DIRP"),
         (r"6\.01\..*", r"juros pagos", "DJP"),
-        (r"6\.02\..*", r"venda (de|do)", "VDA"),
-        (r"6\.02\..*", r"combina[cç][aã]o|aquisi[cç][aã]o de (empresa|participa)", "AQ"),
+        (r"6\.02\..*", r"vendas? (de|do)", "VDA"),
+        (r"6\.02\..*", r"combina[cç][aã]o|aquisi[cç][aã]o de (empresa|participa|controlada)", "AQ"),
         (r"6\.02\..*", r"aplica[cç]([aã]o|[oõ]es) financeiras?", "APL"),
         (r"6\.02\..*", r"dividendos", "DIVREC"),
         (r"6\.02\..*", r"imobilizado", "CAPEXI"),
@@ -96,12 +99,16 @@ RULES: dict[str, tuple[tuple[str, str, str], ...]] = {
         (r"6\.03\..*", r"dividendos", "DIVPG"),
         (r"6\.03\..*", r"arrendamento", "ARRP"),
         (r"6\.03\..*", r"juros pagos", "JPF"),
-        (r"6\.03\..*", r"capta[cç][aã]o", "CAPT"),
+        (r"6\.03\..*", r"capta.*amortiza", None),  # líquido: não dá para separar
+        (r"6\.03\..*", r"capta[cç]([aã]o|[oõ]es)", "CAPT"),
         (r"6\.03\..*", r"pagamento de empr[eé]stimos|amortiza[cç][aã]o", "AMORT"),
-        (r"6\.03\..*", r"tesouraria|emiss[aã]o de a[cç][oõ]es", "ACOES"),
+        (r"6\.03\..*", r"tesouraria|(emiss[aã]o|recompra) de a[cç][oõ]es|aumento d[eo] capital", "ACOES"),
         (r"6\.04", "", "VCX"),
     ),
 }
+
+# Passivo com cara de dívida que a empresa publica fora dos empréstimos: o analista decide o tratamento.
+DEBT_LIKE = r"administradoras? de cart|cess[aã]o de cr[eé]dito|antecipa[cç][aã]o de receb"
 
 # Destino do que sobra em cada grupo, só para contas sem filhas: (código, código padrão, revisar?).
 REMAINDER: dict[str, tuple[tuple[str, str, bool], ...]] = {
@@ -187,6 +194,7 @@ def classify(statement: str, accounts: pd.DataFrame) -> tuple[dict[str, Line], l
                 problems.append(f"{code} {name}: conta sem classificação ({value:,.0f}).")
                 return
             standard, review = found
+            review = review or (statement == "BPP" and bool(re.search(DEBT_LIKE, name, re.IGNORECASE)))
         line = lines.setdefault(standard, Line())
         line.add(value, code)
         if review:

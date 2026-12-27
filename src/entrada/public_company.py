@@ -13,8 +13,10 @@ from src.entrada.cvm import download, read_share_count, read_statements
 from src.excel.writer import Inputs
 from src.padronizacao.cvm_accounts import (
     EQUITY_METHOD,
+    INCOME_TAX,
     PROFIT,
     SKIP,
+    TOLERANCE,
     Line,
     classify,
     equity_movements,
@@ -141,6 +143,10 @@ COMPANIES = {
         yearly=_WEG_YEARLY,
         consulted=date(2026, 12, 16),
     ),
+    # Só as demonstrações: preço, WACC e premissas ficam para o analista.
+    "Lojas Renner (LREN3)": Company(
+        "Lojas Renner S.A.", "LREN3", "92.754.738/0001-62", "Consumo Cíclico › Comércio"
+    ),
 }
 
 # O que a CVM não publica em dados estruturados: (aba, código, o que falta, onde procurar).
@@ -210,6 +216,13 @@ def _cash_flow(lines: dict[str, Line], income: dict[str, Line]) -> dict[str, Lin
         return source[code].value if code in source else 0.0
 
     current, deferred = amount(income, "IRC"), amount(income, "IRD")
+    if INCOME_TAX in lines:
+        # A DFC parte do lucro líquido e soma de volta o imposto inteiro; o modelo separa o diferido.
+        tax = lines.pop(INCOME_TAX)
+        split = "DIRD" not in lines and abs(tax.value + current + deferred) <= TOLERANCE
+        if split and deferred:
+            lines["DIRD"] = Line(-deferred, [*tax.accounts, "3.08.02"])
+        lines.setdefault("DOCG", Line()).add(tax.value + (deferred if split else 0), tax.accounts[0])
     before_tax = sum(
         amount(income, code)
         for code in ("RL", "CPV", "DV", "DGA", "PERD", "OROD", "EQP", "RF", "DF")
@@ -264,6 +277,8 @@ def fill(company: Company, last_year: int, reference: date, today: date) -> Fill
         put(column, names[column], income, document)
         table, document = _accounts(data, "DFC", end)
         cash, more = classify("DFC", table)
+        if "DDA" not in cash:  # sem a D&A, o EBITDA sairia menor e nenhuma checagem perceberia
+            more.append("6.01: não achei a depreciação e amortização na DFC. Digite na aba DFC, linha 9.")
         put(column, names[column], _cash_flow(cash, income), document)
         result.problems += [f"{names[column]} — {item}" for item in problems + more]
         balances = table.set_index("code")["value"]

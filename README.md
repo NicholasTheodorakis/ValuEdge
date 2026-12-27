@@ -15,8 +15,8 @@ Em desenvolvimento. MVP previsto para março de 2027.
 | Modelo padrão de Excel (DRE, BP, DFC, WACC, DCF, comparáveis, transações, football field, checagens) | Pronto, v1.12 |
 | Preencher o modelo sem sobrescrever fórmulas | Pronto |
 | Recalcular o modelo e ler os resultados | Pronto |
-| Ler dados abertos da CVM (DFP e ITR) | Pronto para a primeira empresa (WEG) |
-| Padronizar contas da CVM | Pronto para a primeira empresa (WEG) |
+| Ler dados abertos da CVM (DFP e ITR) | Pronto para duas empresas (WEG e Lojas Renner) |
+| Padronizar contas da CVM | Pronto para duas empresas (WEG e Lojas Renner) |
 | Painel: anexar planilha no formato do modelo, mudar premissas, ver resultado e checagens, baixar o Excel | Primeira versão pronta |
 | Ficha de critérios: o analista confirma as escolhas antes do cálculo | Parte A pronta |
 | Empresa sem balanço: capital de giro reconstruído por DRE − caixa ou por prazos médios | Pronto, testado só com empresa fictícia |

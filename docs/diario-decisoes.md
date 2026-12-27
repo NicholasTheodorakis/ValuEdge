@@ -2,6 +2,28 @@
 
 Registro das decisões relevantes, da mais recente para a mais antiga.
 
+## 27/12/2026 — Fase 2 fechada
+
+- **Decisão do Nicholas:** fechar a Fase 2 com três empresas: WEG, Lojas Renner e uma empresa fechada real.
+- **Critério:** três empresas com as checagens de origem OK.
+  - WEG e Renner: balanço, caixa e PL OK.
+  - Empresa fechada: não tem balanço, então essas três checagens ficam SEM DADOS. Vale a prova possível sem balanço: a DFC fecha com o caixa em todos os anos (checagem 23 OK).
+- **O que esta validação não cobre:** a leitura automática do Excel de uma empresa fechada, que é da Fase 3. Os dados da empresa fechada foram passados ao modelo por um roteiro feito só para ela.
+
+## 27/12/2026 — Lojas Renner pela CVM: segunda companhia aberta, de outro setor
+
+- **Resultado:** checagens 1, 2 e 3 (balanço, caixa e PL) OK, com diferença zero, em 31/03, 30/06 e 30/09/2026. Receita, lucro bruto, EBIT, lucro líquido, os três blocos da DFC, ativo total e PL iguais aos publicados em 2021 a 2025 e nos acumulados de 2025 e 2026.
+- **LTM testado nos três trimestres.** Em 30/09/2026, a receita de R$ 15.930,0 mi fecha por dois caminhos: ano + acumulado − acumulado anterior, e soma dos quatro trimestres.
+- **Erro silencioso encontrado e corrigido:** a Renner escreve "Depreciações e amortizações", no plural, e o programa só reconhecia o singular. A D&A caía em "outros ajustes" e o EBITDA de 2025 saía R$ 1.291 mi menor, com as checagens 1 a 3 OK. Agora:
+  - o plural é reconhecido;
+  - DFC sem D&A vira PENDENTE, com aviso. Nenhuma checagem de soma perceberia essa falta;
+  - a D&A lida foi conferida com uma segunda fonte, a DVA (conta 7.04.01): R$ 1.290,958 mi em 2025 e R$ 1.244,254 mi em 2024.
+- **Outras regras novas do de-para:** imposto pago, imposto total somado de volta na DFC (o programa separa corrente e diferido pela DRE), venda de ativos fixos, compra de controladas, aumento de capital e recompra de ações. A leitura da WEG não mudou em nenhum dos 438 valores.
+- **O que o programa não adivinha:** "Captações e amortização de empréstimos" numa linha só fica em outros, com revisão. "Obrigações com administradoras de cartões" (R$ 2,4 bi em 30/09/2026) fica em outros passivos, marcada para o analista decidir se é giro ou dívida.
+- **Limite do escopo:** a Renner tem um braço financeiro (Realize). A receita e as perdas de crédito dele estão dentro do EBITDA consolidado, e os recebíveis do cartão, dentro do giro. As demonstrações servem para validar a leitura; um valuation pediria separar os dois negócios.
+- **Sem premissas:** cotação, WACC e projeções não foram preenchidos. O valuation da Renner fica PENDENTE.
+- **Leitura mais rápida:** os arquivos da CVM ficam na memória depois da primeira leitura e são relidos se o arquivo mudar.
+
 ## 27/12/2026 — Mesmo perímetro na DRE e no caixa: SPEs fora do capital de giro
 
 - **Decisão do Nicholas (regra geral):** o capital de giro reconstruído usa o mesmo perímetro nos dois lados, DRE e caixa. O que não passa pelo caixa enviado pela empresa fica fora.

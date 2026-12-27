@@ -1,9 +1,10 @@
 # Onde paramos
 
-Atualizado em 27/12/2026, ao fim da DFC pelo método indireto.
+Atualizado em 27/12/2026, no fechamento da Fase 2.
 
 ## Pronto
 
+- **Fases 1 e 2 do roteiro fechadas.** A Fase 2 foi fechada pelo Nicholas em 27/12/2026, com três empresas: WEG, Lojas Renner e uma empresa fechada.
 - **Ficha de critérios, parte A:** primeira aba do painel. O valuation só roda depois de confirmada.
 - **Capital de giro sem balanço:** reconstruído por DRE − caixa (aba FluxoCaixa) ou por prazos médios, com o aviso de informação reduzida.
 - **DFC pelo método indireto:** montada com dois balanços e a DRE (aba DFCIndireta), para a empresa sem DFC. O que não fecha vira pergunta para a empresa.
@@ -14,8 +15,11 @@ Atualizado em 27/12/2026, ao fim da DFC pelo método indireto.
   - v1.10: campos da ficha, EBITDA ajustado ou reportado, múltiplos por LTM ou último exercício e checagem 22.
   - v1.11: aba FluxoCaixa, prazos médios, salários e impostos em atraso, checagens 23 a 25.
   - v1.12: aba DFCIndireta, origem da DFC em `Empresa!C65`, SPEs fora do giro (linha 22 da FluxoCaixa e checagem 26).
-- **Painel** (`Abrir_Valuedge.bat`): empresa fictícia, companhia aberta pela CVM (WEG) ou planilha anexada. Na empresa fechada, mostra o equity value total, sem ações nem cotação.
+- **Painel** (`Abrir_Valuedge.bat`): empresa fictícia, companhia aberta pela CVM (WEG e Lojas Renner) ou planilha anexada. Na empresa fechada, mostra o equity value total, sem ações nem cotação.
 - **Arquivos para experimentar** (em `saidas/`, fora do Git): `Para_Experimentar_v1.12_sem_dfc.xlsx` e `Para_Experimentar_v1.12_sem_balanco.xlsx`. Os arquivos da v1.11 são da versão anterior do modelo.
+
+- **LTM com os trimestres da CVM:** testado com a WEG (30/09/2026) e com a Renner (31/03, 30/06 e 30/09/2026).
+- **Lojas Renner:** demonstrações de 2021 a 2025 e trimestres de 2026, com as checagens de origem OK. Sem cotação, WACC nem premissas.
 
 ## Pela metade
 
@@ -31,7 +35,7 @@ Nenhuma.
 
 ## Próxima etapa
 
-A confirmar com o Nicholas. Sugestão: comparar a DFC montada com a DFC publicada pela WEG, para medir o método com uma empresa real, e testar o de-para da CVM com empresas de outros setores (Fase 2 do roteiro). O imposto pela receita e os múltiplos no football field ficam na Fase 4.
+Fase 3: leitura do Excel do cliente, com o de-para proposto pela IA e aprovado pelo Nicholas, e a parte B da ficha. Precisa da chave da API da Anthropic no `.env`. Antes, se fizer sentido, comparar a DFC montada com a publicada pela WEG e pela Renner. O imposto pela receita e os múltiplos no football field ficam na Fase 4.
 
 ## Para retomar
 

@@ -54,12 +54,18 @@
 - [x] Ler a DFP e o ITR de uma companhia aberta nos dados abertos da CVM. (WEG, 16/12/2026)
 - [x] Fazer o de-para das contas da CVM para o Catalogo do modelo. (WEG, 16/12/2026)
 - [x] Registrar a origem de cada número na aba Fontes durante o preenchimento. (16/12/2026)
-- [ ] Testar o de-para com outras empresas, de outros setores.
+- [x] Testar o de-para com outra empresa, de outro setor. (Lojas Renner, varejo, 27/12/2026)
+- [ ] Conferir a D&A da DFC com a da DVA em toda companhia aberta (a CVM publica as duas).
+- [ ] Checagens 10 (margem projetada) e 15 (equity value positivo) dão ALERTA quando as premissas ainda estão vazias. Deveriam ficar PENDENTE, porque não há o que alertar.
+- [ ] Ficha parte B: perguntar se "obrigações com administradoras de cartões" é capital de giro ou dívida, quando a empresa tiver essa conta.
+- [ ] Empresa com braço financeiro (ex.: varejista com cartão próprio): avisar e separar os dois negócios.
 - [ ] Baixar de novo os arquivos da CVM quando sair um ITR ou uma DFP (hoje, o programa usa a cópia já baixada).
 - [ ] Ler das notas explicativas o que a CVM não publica em tabela: arrendamentos, risco sacado, vencimentos da dívida.
 
 ## Divergências a investigar
 - [ ] **WEG, capex do 3T26:** o programa tem R$ 863 mi (caixa pago em imobilizado e intangível); a imprensa publicou R$ 905 mi. Conferir o critério no release oficial.
+- [ ] **Renner, capex de 2025:** o programa tem R$ 800 mi (caixa pago); a empresa citou R$ 858 mi. Mesmo padrão da WEG: a causa provável é investimento contratado contra investimento pago. Conferir no release.
+- [ ] **Renner, EBITDA do 4T25:** o programa tem R$ 1.009 mi; a empresa publicou R$ 1.116 mi de EBITDA total ajustado. No 3T26 a diferença é de 1,4%, então o ajuste está concentrado no 4T25. Plano de ações (R$ 46 mi no ano, na DVA) explica só uma parte. Conferir a conciliação no release.
 - [x] Bloquear o valuation enquanto houver ERRO na aba Checagens. (16/12/2026)
 - [x] Criar a primeira versão do painel (`app.py`). (16/12/2026)
 

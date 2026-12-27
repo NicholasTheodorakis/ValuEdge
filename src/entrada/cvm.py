@@ -1,6 +1,7 @@
 """Baixa e lê as demonstrações consolidadas dos dados abertos da CVM (DFP e ITR)."""
 
 import zipfile
+from functools import lru_cache
 from pathlib import Path
 
 import pandas as pd
@@ -45,6 +46,12 @@ def _read_csv(archive: zipfile.ZipFile, name: str, cnpj: str) -> pd.DataFrame:
 
 def read_statements(path: Path, cnpj: str) -> pd.DataFrame:
     """Contas consolidadas da empresa em R$ mil, só da versão mais recente de cada data."""
+    return _read_statements(path, cnpj, path.stat().st_mtime_ns).copy()
+
+
+@lru_cache(maxsize=32)
+def _read_statements(path: Path, cnpj: str, modified: int) -> pd.DataFrame:
+    """Leitura guardada na memória; um arquivo novo da CVM (outra data de modificação) é lido de novo."""
     document, year = path.name.split("_")[0], path.stem[-4:]
     parts = []
     with zipfile.ZipFile(path) as archive:
